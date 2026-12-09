@@ -10,6 +10,17 @@ export const TRANSLATIONS = {
     catalogLive: 'Patch {version} · {count} Champs',
     catalogOffline: 'Built-in · {count} Champs',
 
+    // Namespace / Lobby
+    nsDefault: 'default',
+    nsNewTitle: 'Create a new lobby / leaderboard',
+    nsNewLabel: 'New',
+    nsClearTitle: 'Clear this lobby\'s leaderboard and history',
+    nsNewPrompt: 'Enter a name for the new lobby / leaderboard (letters, digits, - and _ only):',
+    nsClearConfirm: 'Wipe the leaderboard and match history for this lobby? This cannot be undone.',
+    nsCreated: 'Lobby "{ns}" created and active.',
+    nsCleared: 'Lobby data cleared.',
+    nsSwitched: 'Switched to lobby "{ns}".',
+
     // Setup Page
     rosterTitle: '10-Player Roster',
     rosterSubtitle: 'Enter all 10 summoners to form Blue (5) vs Red (5)',
@@ -210,6 +221,17 @@ export const TRANSLATIONS = {
     catalogLoading: 'Caricamento roster…',
     catalogLive: 'Patch {version} · {count} Campioni',
     catalogOffline: 'Locale · {count} Campioni',
+
+    // Namespace / Lobby
+    nsDefault: 'default',
+    nsNewTitle: 'Crea una nuova lobby / classifica',
+    nsNewLabel: 'Nuova',
+    nsClearTitle: 'Svuota la classifica e la cronologia di questa lobby',
+    nsNewPrompt: 'Inserisci un nome per la nuova lobby / classifica (solo lettere, numeri, - e _):',
+    nsClearConfirm: 'Cancellare la classifica e la cronologia di questa lobby? Non potrai annullare.',
+    nsCreated: 'Lobby "{ns}" creata e attiva.',
+    nsCleared: 'Dati della lobby cancellati.',
+    nsSwitched: 'Passato alla lobby "{ns}".',
 
     // Setup Page
     rosterTitle: 'Roster 10 Giocatori',

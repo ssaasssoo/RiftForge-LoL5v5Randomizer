@@ -15,6 +15,7 @@ import {
 } from '../logic/randomizer.js';
 import { getChampionIconUrl, loadChampionCatalog } from '../services/ddragon.js';
 import {
+  activeNamespace,
   createDefaultPlayers,
   fetchServerLeaderboard,
   loadPersistedState,
@@ -31,7 +32,7 @@ const appState = {
   catalog: [...CHAMPIONS],
   ddragonVersion: null,
   catalogSource: 'offline-built-in',
-  ...loadPersistedState(CHAMPIONS.map((c) => c.id)),
+  ...loadPersistedState(CHAMPIONS.map((c) => c.id), activeNamespace()),
   poolFilters: {
     search: '',
     role: 'ALL',
@@ -46,9 +47,6 @@ const appState = {
 
 const els = {
   catalogStatusBadge: document.getElementById('catalogStatusBadge'),
-  navPoolCount: document.getElementById('navPoolCount'),
-  navLeaderboardCount: document.getElementById('navLeaderboardCount'),
-  navHistoryCount: document.getElementById('navHistoryCount'),
 
   // Setup page
   playerCountBadge: document.getElementById('playerCountBadge'),
@@ -184,6 +182,10 @@ function applyStaticTranslations() {
   document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
     el.placeholder = tr(el.dataset.i18nPlaceholder);
   });
+
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+    el.title = tr(el.dataset.i18nTitle);
+  });
 }
 
 function setLanguage(lang) {
@@ -237,10 +239,9 @@ function navigateTo(pageName) {
 }
 
 function updateNavBadges() {
-  els.navPoolCount.textContent = `${appState.customPoolIds.length}`;
-  const rankedPlayers = getLeaderboardRankings(appState.recordedMatches);
-  els.navLeaderboardCount.textContent = `${rankedPlayers.length}`;
-  els.navHistoryCount.textContent = `${appState.matchHistory.length}`;
+  // Nav badges were removed from the UI; kept as a no-op for backward compat.
+  // The champion-pool count is shown on the pool page subtitle instead, and
+  // leaderboard / history counts are rendered inside their respective pages.
 }
 
 function getChampionInitials(name) {

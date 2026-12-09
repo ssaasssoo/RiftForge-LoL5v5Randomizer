@@ -3,17 +3,52 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rift Forge — LoL 5v5 Custom Game Setup &amp; Leaderboard</title>
+  <title>Rift Forge — LoL 5v5 Esports Hub &amp; Randomizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700;800;900&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="icon" type="image/png" href="./assets/lol-logo.png" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-crest" aria-hidden="true">⚔</div>
-        <div>
-          <h1>Rift Forge</h1>
-          <p class="brand-subtitle" data-i18n="brandSubtitle">LoL 5v5 Custom Game Setup, Randomizer &amp; Leaderboard</p>
+      <div class="topbar-inner">
+        <div class="brand">
+          <img
+            class="brand-logo"
+            src="./assets/lol-logo.png"
+            alt="League of Legends"
+            width="34"
+            height="34"
+          />
+          <div class="brand-text">
+            <div class="brand-title-row">
+              <h1>RIFT<span>FORGE</span></h1>
+            </div>
+            <p class="brand-subtitle" data-i18n="brandSubtitle">LoL 5v5 Custom Game Setup, Randomizer &amp; Leaderboard</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions" id="topbarActions">
+          <span id="catalogStatusBadge" class="status-pill" title="Champion database source">
+            Loading roster…
+          </span>
+
+          <div class="lang-toggle" role="group" aria-label="Language selector">
+            <span class="lang-globe" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10" />
+                <path d="M2 12h20" />
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+              </svg>
+            </span>
+            <button type="button" class="lang-btn active" data-lang="en">EN</button>
+            <button type="button" class="lang-btn" data-lang="it">IT</button>
+          </div>
         </div>
       </div>
 
@@ -26,28 +61,17 @@
         </button>
         <button type="button" class="nav-tab" data-page="pool">
           <span data-i18n="navPool">3. Champion Pool</span>
-          <span id="navPoolCount" class="nav-badge">0</span>
         </button>
         <button type="button" class="nav-tab" data-page="leaderboard">
           <span data-i18n="navLeaderboard">4. Leaderboard</span>
-          <span id="navLeaderboardCount" class="nav-badge">0</span>
         </button>
         <button type="button" class="nav-tab" data-page="history">
           <span data-i18n="navHistory">5. History</span>
-          <span id="navHistoryCount" class="nav-badge">0</span>
         </button>
       </nav>
-
-      <div class="topbar-actions">
-        <span id="catalogStatusBadge" class="status-pill" title="Champion database source">
-          Loading roster…
-        </span>
-        <div class="lang-toggle" role="group" aria-label="Language selector">
-          <button type="button" class="lang-btn active" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="it">IT</button>
-        </div>
-      </div>
     </header>
+
+    <main class="app-main">
 
     <!-- PAGE 1: SETUP -->
     <section id="page-setup" class="page-view" aria-label="Custom game setup page">
@@ -461,6 +485,20 @@
         <div id="historyListContainer" class="history-list"></div>
       </div>
     </section>
+    </main>
+
+    <footer class="app-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span class="footer-logo">RIFT<span>FORGE</span></span>
+          <span class="footer-divider" aria-hidden="true">·</span>
+          <span class="footer-desc">LoL 5v5 Custom Game Extractor &amp; Leaderboard</span>
+        </div>
+        <div class="footer-credits">
+          <span class="footer-author">by <strong>Sasso</strong></span>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
