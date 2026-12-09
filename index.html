@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rift Forge — LoL 5v5 Custom Game Setup &amp; Leaderboard</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-crest" aria-hidden="true">⚔</div>
+        <div>
+          <h1>Rift Forge</h1>
+          <p class="brand-subtitle" data-i18n="brandSubtitle">LoL 5v5 Custom Game Setup, Randomizer &amp; Leaderboard</p>
+        </div>
+      </div>
+
+      <nav class="main-nav" aria-label="Primary pages">
+        <button type="button" class="nav-tab active" data-page="setup" data-i18n="navSetup">
+          1. Setup
+        </button>
+        <button type="button" class="nav-tab" data-page="lobby" data-i18n="navLobby">
+          2. Match Lobby
+        </button>
+        <button type="button" class="nav-tab" data-page="pool">
+          <span data-i18n="navPool">3. Champion Pool</span>
+          <span id="navPoolCount" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-page="leaderboard">
+          <span data-i18n="navLeaderboard">4. Leaderboard</span>
+          <span id="navLeaderboardCount" class="nav-badge">0</span>
+        </button>
+        <button type="button" class="nav-tab" data-page="history">
+          <span data-i18n="navHistory">5. History</span>
+          <span id="navHistoryCount" class="nav-badge">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <span id="catalogStatusBadge" class="status-pill" title="Champion database source">
+          Loading roster…
+        </span>
+        <div class="lang-toggle" role="group" aria-label="Language selector">
+          <button type="button" class="lang-btn active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="it">IT</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- PAGE 1: SETUP -->
+    <section id="page-setup" class="page-view" aria-label="Custom game setup page">
+      <div class="setup-grid">
+        <!-- Player Roster Card -->
+        <div class="card roster-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="rosterTitle">10-Player Roster</h2>
+              <p class="card-subtitle" data-i18n="rosterSubtitle">Enter all 10 summoners to form Blue (5) vs Red (5)</p>
+            </div>
+            <span id="playerCountBadge" class="count-pill">0 / 10</span>
+          </div>
+
+          <div class="roster-toolbar">
+            <button id="toggleBulkPasteBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnPasteNames">
+              Paste 10 Names
+            </button>
+            <button id="swapTeamsBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnSwapTeams" title="Swap slots 1-5 with slots 6-10">
+              Swap 1-5 ↔ 6-10
+            </button>
+            <button id="clearPlayersBtn" type="button" class="btn btn-ghost btn-xs btn-danger-text" data-i18n="btnClearNames">
+              Clear Names
+            </button>
+          </div>
+
+          <div id="bulkPasteBox" class="bulk-paste-box hidden">
+            <label for="bulkPasteTextarea" class="field-label" data-i18n="bulkPasteLabel">
+              Paste up to 10 names (one per line or comma-separated)
+            </label>
+            <textarea
+              id="bulkPasteTextarea"
+              rows="4"
+              placeholder="Faker&#10;Caps&#10;Chovy&#10;..."
+            ></textarea>
+            <div class="bulk-paste-actions">
+              <button id="applyBulkPasteBtn" type="button" class="btn btn-gold btn-xs" data-i18n="btnFillRoster">Fill Roster</button>
+              <button id="cancelBulkPasteBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnCancel">Cancel</button>
+            </div>
+          </div>
+
+          <div id="playerRowsContainer" class="player-rows" aria-label="Player input list"></div>
+        </div>
+
+        <!-- Randomizer Options Card -->
+        <div class="card config-card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="settingsTitle">Randomizer Settings</h2>
+              <p class="card-subtitle" data-i18n="settingsSubtitle">Configure teams, roles, and champion pools</p>
+            </div>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label" data-i18n="labelTeamFormation">Team Formation (5v5)</span>
+            <div class="segmented" role="radiogroup" aria-label="Team formation mode">
+              <button type="button" class="seg-btn" data-setting="teamMode" data-value="shuffle" data-i18n="teamShuffle">
+                Shuffle Teams
+              </button>
+              <button type="button" class="seg-btn" data-setting="teamMode" data-value="keep" data-i18n="teamKeep">
+                Keep Slots (1-5 / 6-10)
+              </button>
+            </div>
+            <p id="teamModeHint" class="setting-hint"></p>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label" data-i18n="labelRoleRandomizer">Role Randomizer</span>
+            <div class="segmented" role="radiogroup" aria-label="Role randomizer mode">
+              <button type="button" class="seg-btn" data-setting="roleMode" data-value="random" data-i18n="roleRandom">
+                Randomize Roles
+              </button>
+              <button type="button" class="seg-btn" data-setting="roleMode" data-value="standard" data-i18n="roleStandard">
+                Fixed Order
+              </button>
+              <button type="button" class="seg-btn" data-setting="roleMode" data-value="none" data-i18n="roleOff">
+                Off
+              </button>
+            </div>
+            <p id="roleModeHint" class="setting-hint"></p>
+          </div>
+
+          <div class="setting-group">
+            <span class="setting-label" data-i18n="labelChampionRandomizer">Champion Randomizer</span>
+            <div class="champion-mode-grid" role="radiogroup" aria-label="Champion randomizer mode">
+              <button type="button" class="mode-tile" data-setting="championMode" data-value="all">
+                <strong data-i18n="champModeAllTitle">All Champions</strong>
+                <span data-i18n="champModeAllDesc">Entire LoL roster</span>
+              </button>
+              <button type="button" class="mode-tile" data-setting="championMode" data-value="role">
+                <strong data-i18n="champModeRoleTitle">Tailored to Role</strong>
+                <span data-i18n="champModeRoleDesc">Best picks for each role</span>
+              </button>
+              <button type="button" class="mode-tile" data-setting="championMode" data-value="custom">
+                <strong data-i18n="champModeCustomTitle">Custom Pool</strong>
+                <span data-i18n="champModeCustomDesc">Pick your exact pool</span>
+              </button>
+              <button type="button" class="mode-tile" data-setting="championMode" data-value="none">
+                <strong data-i18n="champModeOffTitle">Off</strong>
+                <span data-i18n="champModeOffDesc">Teams &amp; roles only</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="customPoolSummaryBox" class="custom-pool-summary">
+            <div class="custom-pool-info">
+              <div>
+                <span class="setting-label" data-i18n="labelCustomPool">Custom Champion Pool</span>
+                <p id="customPoolCountText" class="setting-hint"></p>
+              </div>
+              <button id="goToPoolPageBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="btnCustomizePool">
+                Customize Pool →
+              </button>
+            </div>
+            <label id="filterCustomByRoleLabel" class="checkbox-row hidden">
+              <input id="filterCustomByRoleCheckbox" type="checkbox" />
+              <span data-i18n="checkboxFilterCustomByRole">Also tailor custom pool picks to each player's assigned role</span>
+            </label>
+          </div>
+
+          <div id="duplicateRuleGroup" class="setting-group">
+            <span class="setting-label" data-i18n="labelDuplicateRule">Duplicate Champions</span>
+            <div class="segmented" role="radiogroup" aria-label="Duplicate champion rule">
+              <button type="button" class="seg-btn" data-setting="duplicateRule" data-value="unique_match" data-i18n="dupUniqueMatch">
+                No Duplicates
+              </button>
+              <button type="button" class="seg-btn" data-setting="duplicateRule" data-value="unique_team" data-i18n="dupUniqueTeam">
+                Allow Mirrors
+              </button>
+              <button type="button" class="seg-btn" data-setting="duplicateRule" data-value="allow_all" data-i18n="dupAllowAll">
+                Allow All
+              </button>
+            </div>
+          </div>
+
+          <div id="feedbackBanner" class="feedback-banner hidden" role="alert"></div>
+
+          <button id="generateMatchBtn" type="button" class="btn btn-gold btn-lg generate-btn" data-i18n="btnGenerateMatch">
+            Generate 5v5 Match
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: MATCH LOBBY -->
+    <section id="page-lobby" class="page-view hidden" aria-label="Match lobby page">
+      <div id="lobbyEmptyState" class="card empty-lobby-card">
+        <div class="empty-lobby-inner">
+          <div class="empty-emblem" aria-hidden="true">⚔</div>
+          <h2 data-i18n="emptyLobbyTitle">No Active 5v5 Match Yet</h2>
+          <p data-i18n="emptyLobbyDesc">
+            Head to 1. Setup, enter all 10 player names, and click Generate 5v5 Match to launch your lobby.
+          </p>
+          <button id="emptyGoToSetupBtn" type="button" class="btn btn-gold btn-sm" data-i18n="btnGoToSetup">
+            Go to Setup
+          </button>
+        </div>
+      </div>
+
+      <div id="lobbyResultView" class="lobby-result hidden">
+        <div class="lobby-header-bar">
+          <div id="lobbyMetaBadges" class="lobby-meta-badges"></div>
+          <div class="lobby-global-actions">
+            <button id="copyLobbyBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="btnCopyLobby">
+              Copy Lobby (Discord)
+            </button>
+            <button id="rerollAllBtn" type="button" class="btn btn-gold btn-sm" data-i18n="btnRerollMatch">
+              Reroll Match
+            </button>
+          </div>
+        </div>
+
+        <div class="teams-arena">
+          <!-- BLUE TEAM -->
+          <div class="team-column team-blue">
+            <div class="team-header">
+              <div class="team-title-wrap">
+                <span class="team-dot team-dot-blue"></span>
+                <h3 data-i18n="blueTeamTitle">Blue Team</h3>
+              </div>
+              <div class="team-actions">
+                <button id="rerollBlueRolesBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnRerollRoles">
+                  Reroll Roles
+                </button>
+                <button id="rerollBlueChampsBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnRerollChamps">
+                  Reroll Champs
+                </button>
+              </div>
+            </div>
+            <div id="blueTeamList" class="team-slots"></div>
+          </div>
+
+          <div class="vs-divider" aria-hidden="true">
+            <span>VS</span>
+          </div>
+
+          <!-- RED TEAM -->
+          <div class="team-column team-red">
+            <div class="team-header">
+              <div class="team-title-wrap">
+                <span class="team-dot team-dot-red"></span>
+                <h3 data-i18n="redTeamTitle">Red Team</h3>
+              </div>
+              <div class="team-actions">
+                <button id="rerollRedRolesBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnRerollRoles">
+                  Reroll Roles
+                </button>
+                <button id="rerollRedChampsBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnRerollChamps">
+                  Reroll Champs
+                </button>
+              </div>
+            </div>
+            <div id="redTeamList" class="team-slots"></div>
+          </div>
+        </div>
+
+        <!-- ADMIN MATCH RESULT PANEL -->
+        <div class="card admin-result-card">
+          <div class="admin-result-inner">
+            <div>
+              <h3 data-i18n="adminResultTitle">Admin: Record Match Result</h3>
+              <p id="lobbyResultStatusText" class="card-subtitle">
+                Register the winning team to update the persistent player leaderboard.
+              </p>
+            </div>
+            <div class="admin-result-actions">
+              <button id="recordBlueWinBtn" type="button" class="btn btn-blue-outline btn-sm" data-i18n="btnBlueWon">
+                Blue Team Won
+              </button>
+              <button id="recordRedWinBtn" type="button" class="btn btn-red-outline btn-sm" data-i18n="btnRedWon">
+                Red Team Won
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: CUSTOM CHAMPION POOL -->
+    <section id="page-pool" class="page-view hidden" aria-label="Custom champion pool page">
+      <div class="card pool-page-card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="poolPageTitle">Customize Champion Pool</h2>
+            <p id="poolPageSubtitle" class="card-subtitle"></p>
+          </div>
+          <button id="useCustomPoolAndSetupBtn" type="button" class="btn btn-gold btn-sm" data-i18n="btnUseCustomPool">
+            Use Custom Pool &amp; Back to Setup
+          </button>
+        </div>
+
+        <div class="pool-controls">
+          <div class="pool-search-row">
+            <input
+              id="poolSearchInput"
+              type="search"
+              data-i18n-placeholder="poolSearchPlaceholder"
+              placeholder="Search champion name or title…"
+              autocomplete="off"
+            />
+            <select id="poolSelectionFilter" aria-label="Filter by selection status">
+              <option value="ALL" data-i18n="filterStatusAll">All Statuses</option>
+              <option value="SELECTED" data-i18n="filterStatusSelected">Selected Only</option>
+              <option value="UNSELECTED" data-i18n="filterStatusUnselected">Excluded Only</option>
+            </select>
+          </div>
+
+          <div class="pool-filter-rows">
+            <div id="poolRoleFilters" class="chip-row" aria-label="Filter champions by role"></div>
+            <div id="poolTagFilters" class="chip-row" aria-label="Filter champions by class"></div>
+          </div>
+
+          <div class="pool-bulk-actions">
+            <button id="poolSelectVisibleBtn" type="button" class="btn btn-secondary btn-xs" data-i18n="btnSelectVisible">Select Visible</button>
+            <button id="poolDeselectVisibleBtn" type="button" class="btn btn-secondary btn-xs" data-i18n="btnDeselectVisible">Deselect Visible</button>
+            <button id="poolSelectAllBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnSelectAll">Select All</button>
+            <button id="poolClearAllBtn" type="button" class="btn btn-ghost btn-xs btn-danger-text" data-i18n="btnClearAll">Clear All</button>
+            <button id="poolInvertBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnInvert">Invert</button>
+            <span id="poolPageWarning" class="modal-warning"></span>
+          </div>
+
+          <div class="pool-presets-bar">
+            <div class="preset-save-group">
+              <input id="presetNameInput" type="text" data-i18n-placeholder="presetInputPlaceholder" placeholder="Save pool preset name…" maxlength="32" />
+              <button id="savePresetBtn" type="button" class="btn btn-secondary btn-xs" data-i18n="btnSavePreset">Save Preset</button>
+            </div>
+            <div id="presetList" class="preset-chips"></div>
+            <div class="pool-io-group">
+              <button id="exportPoolBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnCopyPoolNames">Copy Pool Names</button>
+              <button id="toggleImportPoolBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnImportList">Import List</button>
+            </div>
+          </div>
+
+          <div id="importPoolBox" class="bulk-paste-box hidden">
+            <label for="importPoolTextarea" class="field-label" data-i18n="importPoolLabel">
+              Paste comma- or newline-separated champion names (e.g. Ahri, Lee Sin, Jinx)
+            </label>
+            <textarea id="importPoolTextarea" rows="3" placeholder="Ahri, Lee Sin, Jinx, Thresh..."></textarea>
+            <div class="bulk-paste-actions">
+              <button id="applyImportPoolBtn" type="button" class="btn btn-gold btn-xs" data-i18n="btnApplyImportedPool">Apply Imported Pool</button>
+              <button id="cancelImportPoolBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnCancel">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="poolChampionGrid" class="pool-champion-grid"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: LEADERBOARD -->
+    <section id="page-leaderboard" class="page-view hidden" aria-label="Leaderboard page">
+      <div class="leaderboard-layout">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="leaderboardTitle">Player Leaderboard</h2>
+              <p class="card-subtitle" data-i18n="leaderboardSubtitle">
+                Persistent across sessions · Case-insensitive player matching (e.g. "Faker" = "faker")
+              </p>
+            </div>
+            <div class="leaderboard-header-actions">
+              <button id="toggleManualResultBtn" type="button" class="btn btn-secondary btn-sm" data-i18n="btnRecordManual">
+                + Record Manual Result
+              </button>
+              <button id="resetLeaderboardBtn" type="button" class="btn btn-ghost btn-xs btn-danger-text" data-i18n="btnResetLeaderboard">
+                Reset Leaderboard
+              </button>
+            </div>
+          </div>
+
+          <div id="manualResultBox" class="manual-result-box hidden">
+            <h3 data-i18n="manualResultTitle">Admin: Record Manual Match Result</h3>
+            <div class="manual-result-grid">
+              <div>
+                <label for="manualBlueInput" class="field-label" data-i18n="manualBlueLabel">Blue Team Players (comma or newline separated)</label>
+                <textarea id="manualBlueInput" rows="3" placeholder="Player1, Player2, Player3, Player4, Player5"></textarea>
+              </div>
+              <div>
+                <label for="manualRedInput" class="field-label" data-i18n="manualRedLabel">Red Team Players (comma or newline separated)</label>
+                <textarea id="manualRedInput" rows="3" placeholder="Player6, Player7, Player8, Player9, Player10"></textarea>
+              </div>
+            </div>
+            <div class="manual-result-actions">
+              <select id="manualOutcomeSelect" aria-label="Winning team">
+                <option value="BLUE:WIN" data-i18n="manualBlueWon">Blue Team Won</option>
+                <option value="RED:WIN" data-i18n="manualRedWon">Red Team Won</option>
+              </select>
+              <button id="submitManualResultBtn" type="button" class="btn btn-gold btn-xs" data-i18n="btnSaveResult">Save Result</button>
+              <button id="cancelManualResultBtn" type="button" class="btn btn-ghost btn-xs" data-i18n="btnCancel">Cancel</button>
+            </div>
+          </div>
+
+          <div id="leaderboardSummaryStrip" class="summary-strip"></div>
+
+          <div class="leaderboard-controls">
+            <input
+              id="leaderboardSearchInput"
+              type="search"
+              data-i18n-placeholder="leaderboardSearchPlaceholder"
+              placeholder="Search player on leaderboard…"
+              autocomplete="off"
+            />
+            <select id="leaderboardSortSelect" aria-label="Sort leaderboard">
+              <option value="wins" data-i18n="sortWins">Sort by Wins (then Winrate)</option>
+              <option value="winrate" data-i18n="sortWinrate">Sort by Winrate % (then Wins)</option>
+              <option value="games" data-i18n="sortGames">Sort by Games Played</option>
+            </select>
+          </div>
+
+          <div class="table-wrap">
+            <table class="leaderboard-table">
+              <thead>
+                <tr>
+                  <th data-i18n="colRank">Rank</th>
+                  <th data-i18n="colPlayer">Player</th>
+                  <th data-i18n="colWins">Wins</th>
+                  <th data-i18n="colLosses">Losses</th>
+                  <th data-i18n="colGames">Games</th>
+                  <th data-i18n="colWinrate">Winrate</th>
+                </tr>
+              </thead>
+              <tbody id="leaderboardTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 data-i18n="matchLogTitle">Recorded Match Log</h2>
+              <p class="card-subtitle" data-i18n="matchLogSubtitle">Deleting a match automatically recalculates all player stats</p>
+            </div>
+          </div>
+          <div id="recordedMatchesList" class="recorded-matches-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: HISTORY -->
+    <section id="page-history" class="page-view hidden" aria-label="Match history page">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="historyTitle">Recent Generated Lobbies</h2>
+            <p class="card-subtitle" data-i18n="historySubtitle">Up to 15 most recent 5v5 setups</p>
+          </div>
+          <button id="clearHistoryBtn" type="button" class="btn btn-ghost btn-xs btn-danger-text" data-i18n="btnClearHistory">
+            Clear History
+          </button>
+        </div>
+        <div id="historyListContainer" class="history-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./src/ui/app.js"></script>
+</body>
+</html>

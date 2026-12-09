@@ -1,0 +1,84 @@
+{
+  "recordedMatches": [
+    {
+      "id": "res-1796804519260-7787",
+      "matchId": "match-1796804514158-2869",
+      "recordedAt": "2026-12-09T08:21:59.261Z",
+      "winningTeam": "BLUE",
+      "blue": [
+        "sproft",
+        "Matts",
+        "ciccio",
+        "wickud",
+        "Sasso"
+      ],
+      "red": [
+        "Liang",
+        "ragnalich",
+        "fagiolino",
+        "Palmo",
+        "lightdugger"
+      ]
+    },
+    {
+      "id": "res-1796804503374-976",
+      "matchId": "match-1796804058664-1662",
+      "recordedAt": "2026-12-09T08:21:43.374Z",
+      "winningTeam": "RED",
+      "blue": [
+        "Liang",
+        "Sasso",
+        "fagiolino",
+        "sproft",
+        "Matts"
+      ],
+      "red": [
+        "lightdugger",
+        "wickud",
+        "ragnalich",
+        "ciccio",
+        "Palmo"
+      ]
+    },
+    {
+      "id": "res-1796804496281-3809",
+      "matchId": "match-1796804058664-1662",
+      "recordedAt": "2026-12-09T08:21:36.281Z",
+      "winningTeam": "BLUE",
+      "blue": [
+        "Liang",
+        "Sasso",
+        "fagiolino",
+        "sproft",
+        "Matts"
+      ],
+      "red": [
+        "lightdugger",
+        "wickud",
+        "ragnalich",
+        "ciccio",
+        "Palmo"
+      ]
+    },
+    {
+      "id": "res-1796804091545-3368",
+      "matchId": "match-1796804058664-1662",
+      "recordedAt": "2026-12-09T08:14:51.545Z",
+      "winningTeam": "BLUE",
+      "blue": [
+        "Liang",
+        "Sasso",
+        "fagiolino",
+        "sproft",
+        "Matts"
+      ],
+      "red": [
+        "lightdugger",
+        "wickud",
+        "ragnalich",
+        "ciccio",
+        "Palmo"
+      ]
+    }
+  ]
+}

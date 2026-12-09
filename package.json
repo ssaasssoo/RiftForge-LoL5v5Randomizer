@@ -1,0 +1,10 @@
+{
+  "name": "lol-5v5-extractor",
+  "version": "1.0.0",
+  "description": "League of Legends 5v5 Custom Game Setup & Champion/Role Randomizer",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js"
+  }
+}
