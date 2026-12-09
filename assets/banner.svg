@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" role="img" aria-label="Rift Forge — LoL 5v5 Custom Game Setup &amp; Randomizer">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050b16"/>
+      <stop offset="50%" stop-color="#091428"/>
+      <stop offset="100%" stop-color="#050b16"/>
+    </linearGradient>
+    <radialGradient id="blueGlow" cx="18%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#0ac8b9" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#0ac8b9" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="redGlow" cx="82%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#e84057" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#e84057" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8c6723"/>
+      <stop offset="50%" stop-color="#f0e6d2"/>
+      <stop offset="100%" stop-color="#c89b3c"/>
+    </linearGradient>
+    <linearGradient id="goldText" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#f7edd6"/>
+      <stop offset="100%" stop-color="#c89b3c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="340" rx="18" fill="url(#bgGrad)"/>
+  <rect width="1200" height="340" rx="18" fill="url(#blueGlow)"/>
+  <rect width="1200" height="340" rx="18" fill="url(#redGlow)"/>
+
+  <!-- Hextech Frame -->
+  <rect x="14" y="14" width="1172" height="312" rx="14" fill="none" stroke="url(#goldGrad)" stroke-width="2" opacity="0.65"/>
+  <rect x="24" y="24" width="1152" height="292" rx="10" fill="none" stroke="#c89b3c" stroke-width="1" opacity="0.28"/>
+
+  <!-- Side Accent Bars -->
+  <path d="M 42 78 L 42 262" stroke="#0ac8b9" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M 1158 78 L 1158 262" stroke="#e84057" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+
+  <!-- Subtle Diamond Grid -->
+  <g stroke="#c89b3c" stroke-width="1" opacity="0.12" fill="none">
+    <polygon points="600,42 642,84 600,126 558,84"/>
+    <polygon points="150,170 184,136 218,170 184,204"/>
+    <polygon points="1050,170 1016,136 982,170 1016,204"/>
+  </g>
+
+  <!-- Center Emblem -->
+  <g transform="translate(600, 86)">
+    <polygon points="0,-34 34,0 0,34 -34,0" fill="#0c192e" stroke="url(#goldGrad)" stroke-width="2.2"/>
+    <path d="M -14 14 L 14 -14 M -14 -14 L 14 14" stroke="#f0e6d2" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M -16 8 L -8 16 M 16 8 L 8 16" stroke="#c89b3c" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+
+  <!-- Title & Subtitle -->
+  <text x="600" y="178" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="56" font-weight="800" letter-spacing="8" fill="url(#goldText)">
+    RIFT FORGE
+  </text>
+  <text x="600" y="218" text-anchor="middle" font-family="'Segoe UI', system-ui, sans-serif" font-size="19" font-weight="600" letter-spacing="2.5" fill="#f0e6d2" opacity="0.9">
+    LEAGUE OF LEGENDS 5v5 CUSTOM GAME SETUP &amp; RANDOMIZER
+  </text>
+
+  <!-- Feature Pills -->
+  <g font-family="'Segoe UI', system-ui, sans-serif" font-size="13" font-weight="700" text-anchor="middle">
+    <rect x="208" y="246" width="166" height="32" rx="16" fill="#071122" stroke="#0ac8b9" stroke-opacity="0.55"/>
+    <text x="291" y="267" fill="#0ac8b9">5v5 TEAM SHUFFLER</text>
+
+    <rect x="394" y="246" width="192" height="32" rx="16" fill="#071122" stroke="#c89b3c" stroke-opacity="0.6"/>
+    <text x="490" y="267" fill="#f0e6d2">ROLE &amp; CHAMP RANDOMIZER</text>
+
+    <rect x="606" y="246" width="186" height="32" rx="16" fill="#071122" stroke="#c89b3c" stroke-opacity="0.6"/>
+    <text x="699" y="267" fill="#f0e6d2">CUSTOM POOL BUILDER</text>
+
+    <rect x="812" y="246" width="180" height="32" rx="16" fill="#071122" stroke="#e84057" stroke-opacity="0.55"/>
+    <text x="902" y="267" fill="#e84057">WINRATE LEADERBOARD</text>
+  </g>
+</svg>
