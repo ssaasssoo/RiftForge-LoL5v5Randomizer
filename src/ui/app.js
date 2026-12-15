@@ -16,16 +16,23 @@ import {
 import { getChampionIconUrl, loadChampionCatalog } from '../services/ddragon.js';
 import {
   activeNamespace,
+  applyRestoredNamespaces,
+  clearAllLeaderboardData,
+  clearNamespace,
   createDefaultPlayers,
+  downloadBackup,
   fetchServerLeaderboard,
+  listNamespaces,
   loadPersistedState,
+  parseBackupPayload,
   savePersistedState,
   saveServerLeaderboard,
+  setNamespace,
 } from '../state/store.js';
 import { createRoleIconElement, UI_ICONS } from './icons.js';
 
 const ROLE_BY_ID = Object.fromEntries(ROLES.map((r) => [r.id, r]));
-const PAGES = ['setup', 'lobby', 'pool', 'leaderboard', 'history'];
+const PAGES = ['setup', 'lobby', 'pool', 'leaderboard', 'history', 'backup'];
 
 const appState = {
   activePage: 'setup',
@@ -68,6 +75,12 @@ const els = {
   duplicateRuleGroup: document.getElementById('duplicateRuleGroup'),
   feedbackBanner: document.getElementById('feedbackBanner'),
   generateMatchBtn: document.getElementById('generateMatchBtn'),
+  downloadBackupBtn: document.getElementById('downloadBackupBtn'),
+  restoreBackupBtn: document.getElementById('restoreBackupBtn'),
+  restoreBackupInput: document.getElementById('restoreBackupInput'),
+  backupActiveLobby: document.getElementById('backupActiveLobby'),
+  backupStats: document.getElementById('backupStats'),
+  resetAllBtn: document.getElementById('resetAllBtn'),
 
   // Lobby page
   lobbyEmptyState: document.getElementById('lobbyEmptyState'),
@@ -200,6 +213,29 @@ function setLanguage(lang) {
   renderPoolChampionGrid();
   renderLeaderboardPage();
   renderHistoryPage();
+  renderBackupPage();
+}
+// Re-reads all state for that namespace and re-renders every page view.
+function reloadFromNamespace(namespace, allNamespaces) {
+  const catalogIds = appState.catalog.map((c) => c.id);
+  Object.assign(appState, loadPersistedState(catalogIds, namespace));
+  // Merge any other lobbies the backup introduced into the namespace list so
+  // future switches can reach them without re-importing the file.
+  appState.allNamespaces = allNamespaces && allNamespaces.length
+    ? allNamespaces
+    : listNamespaces();
+  persist();
+  applyStaticTranslations();
+  renderCatalogStatus();
+  renderPlayerRows();
+  renderSettingsUI();
+  renderMatchLobby();
+  renderPoolFilterChips();
+  renderPoolPresets();
+  renderPoolChampionGrid();
+  renderLeaderboardPage();
+  renderHistoryPage();
+  renderBackupPage();
 }
 
 function persist(syncLeaderboard = false) {
@@ -235,6 +271,74 @@ function navigateTo(pageName) {
     renderHistoryPage();
   } else if (target === 'lobby') {
     renderMatchLobby();
+  } else if (target === 'backup') {
+    renderBackupPage();
+  }
+}
+
+// Dedicated Backup & Restore page: shows a live summary of the active lobby.
+// Restore everything: keep the champion catalog untouched but wipe
+// players, settings, custom pool, presets, match history, and recorded
+// matches. Leaves the user on a clean blank state.
+function handleResetAll() {
+  // Wipe leaderboard data (recordedMatches + matchHistory) from EVERY stored
+  // namespace so no lobby retains stale win/loss records.
+  clearAllLeaderboardData();
+  saveServerLeaderboard([]);
+
+  const defaults = {
+    players: createDefaultPlayers(),
+    settings: {
+      teamMode: 'shuffle',
+      roleMode: 'random',
+      championMode: 'all',
+      duplicateRule: 'unique_match',
+      filterCustomByRole: false,
+    },
+    customPoolIds: appState.catalog.map((c) => c.id),
+    poolPresets: [],
+    currentMatch: null,
+    matchHistory: [],
+    recordedMatches: [],
+  };
+  Object.assign(appState, defaults);
+  persist(true);
+  showToast(tr('toastResetAll'));
+  // Brief pause so the toast is visible, then hard-refresh to a clean state.
+  setTimeout(() => {
+    window.location.reload();
+  }, 800);
+}
+
+function renderBackupPage() {
+  const ns = activeNamespace();
+  const count = appState.recordedMatches.length;
+  const historyCount = appState.matchHistory.length;
+  const poolCount = appState.customPoolIds.length;
+
+  const activeBadge = document.getElementById('backupActiveLobby');
+  if (activeBadge) {
+    activeBadge.textContent = tr('backupActiveLobby', { ns });
+  }
+  const summary = document.getElementById('backupStats');
+  if (summary) {
+    summary.replaceChildren(
+      ...[
+        { label: tr('statRecordedMatches'), value: `${count}` },
+        { label: tr('statHistory'), value: `${historyCount}` },
+        { label: tr('statPool'), value: `${poolCount}` },
+      ].map((s) => {
+        const box = document.createElement('div');
+        box.className = 'summary-stat';
+        const lbl = document.createElement('span');
+        lbl.textContent = s.label;
+        const val = document.createElement('strong');
+        val.textContent = s.value;
+        box.appendChild(lbl);
+        box.appendChild(val);
+        return box;
+      })
+    );
   }
 }
 
@@ -598,6 +702,7 @@ function renderMatchLobby() {
 
   const lobbyResults = appState.recordedMatches.filter((m) => m.matchId === match.id);
   if (lobbyResults.length > 0) {
+    // lobbyResults is newest-first (recordMatchOutcome prepends), so [0] is the latest game.
     const latest = lobbyResults[0];
     const plural =
       appState.language === 'it'
@@ -607,10 +712,14 @@ function renderMatchLobby() {
         : lobbyResults.length > 1
         ? 's'
         : '';
+    const blueWins = lobbyResults.filter((m) => m.winningTeam === 'BLUE').length;
+    const redWins = lobbyResults.length - blueWins;
     els.lobbyResultStatusText.textContent = tr('adminResultRecorded', {
       count: lobbyResults.length,
       plural,
       winner: latest.winningTeam === 'BLUE' ? tr('btnBlueWon') : tr('btnRedWon'),
+      blueWins,
+      redWins,
     });
   } else {
     els.lobbyResultStatusText.textContent = tr('adminResultDefault');
@@ -1026,12 +1135,18 @@ function renderHistoryPage() {
     const meta = document.createElement('div');
     meta.className = 'history-item-meta';
     const timeStr = new Date(entry.createdAt).toLocaleString();
-    const recorded = appState.recordedMatches.find((m) => m.matchId === entry.id);
-    const resultLabel = recorded
-      ? tr('historyWinnerLabel', {
-          team: recorded.winningTeam === 'BLUE' ? tr('blueTeamTitle') : tr('redTeamTitle'),
-        })
-      : '';
+    // A lobby can have multiple recorded games (same matchId), so aggregate them.
+    const recordedForEntry = appState.recordedMatches.filter((m) => m.matchId === entry.id);
+    let resultLabel = '';
+    if (recordedForEntry.length > 0) {
+      const blueWins = recordedForEntry.filter((m) => m.winningTeam === 'BLUE').length;
+      const redWins = recordedForEntry.length - blueWins;
+      resultLabel = tr('historyScoreLabel', {
+        blue: blueWins,
+        red: redWins,
+        count: recordedForEntry.length,
+      });
+    }
     meta.textContent = `${timeStr} · ${entry.settings.championMode.toUpperCase()}${resultLabel}`;
 
     const teams = document.createElement('div');
@@ -1092,6 +1207,38 @@ function wireEvents() {
     }
   });
 
+  // Backup & restore (Setup page)
+  els.downloadBackupBtn.addEventListener('click', () => {
+    const filename = downloadBackup(appState, activeNamespace());
+    showToast(tr('toastBackupDownloaded', { ns: activeNamespace() }));
+  });
+
+  els.restoreBackupBtn.addEventListener('click', () => {
+    els.restoreBackupInput.click();
+  });
+
+  els.restoreBackupInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const restored = parseBackupPayload(text);
+      const restoredNs = applyRestoredNamespaces(restored);
+      setNamespace(restored.activeNamespace);
+      reloadFromNamespace(restored.activeNamespace, restoredNs);
+      showToast(tr('toastRestored', { count: restoredNs.length }));
+    } catch (err) {
+      showToast(tr('toastRestoreInvalid'));
+    }
+  });
+
+  els.resetAllBtn.addEventListener('click', () => {
+    const ns = activeNamespace();
+    const confirmed = window.confirm(tr('resetAllConfirm', { ns }));
+    if (!confirmed) return;
+    handleResetAll();
+  });
   els.cancelBulkPasteBtn.addEventListener('click', () => {
     els.bulkPasteBox.classList.add('hidden');
   });

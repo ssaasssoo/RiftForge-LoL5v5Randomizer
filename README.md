@@ -9,7 +9,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-18%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-0AC8B9?style=for-the-badge)](#quick-start)
 [![Languages](https://img.shields.io/badge/i18n-EN%20%7C%20IT-C89B3C?style=for-the-badge)](#features)
-[![Tests](https://img.shields.io/badge/Tests-14%20Passing-2EA043?style=for-the-badge)](#running-tests)
+[![Tests](https://img.shields.io/badge/Tests-18%20Passing-2EA043?style=for-the-badge)](#running-tests)
 
 </div>
 
@@ -34,6 +34,8 @@
   - Persists across sessions in `localStorage` and `data/leaderboard.json` via the built-in Node server.
 - **Multi-Page UI & Sitewide i18n (`EN | IT`)**
   - Cleanly split across 5 pages (**Setup**, **Match Lobby**, **Champion Pool**, **Leaderboard**, **History**) with an instant **English / Italian** toggle in the top-right header.
+- **Backup & Restore Sessions**
+  - Export your full session (players, settings, champion pool, pool presets, leaderboard, match history) to a portable JSON file and restore it on any machine — no format dependency, drop-in ready.
 
 ---
 
@@ -57,7 +59,7 @@ Then open **`http://127.0.0.1:4173`** in your browser.
 npm test
 ```
 
-Runs the built-in `node --test` suite covering team formation, role randomization, champion pool constraints, rerolls, and case-insensitive leaderboard calculations.
+Runs the built-in `node --test` suite covering team formation, role randomization, champion pool constraints, rerolls, case-insensitive leaderboard calculations, and session backup/restore round-trips.
 
 ---
 
@@ -78,6 +80,7 @@ Runs the built-in `node --test` suite covering team formation, role randomizatio
 │       ├── app.js             # Multi-page UI controller
 │       └── icons.js           # Official LoL position icons & SVG fallbacks
 ├── tests/
+│   ├── backup.test.js
 │   ├── leaderboard.test.js
 │   └── randomizer.test.js
 ├── index.html

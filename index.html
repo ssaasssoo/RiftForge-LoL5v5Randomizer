@@ -68,6 +68,9 @@
         <button type="button" class="nav-tab" data-page="history">
           <span data-i18n="navHistory">5. History</span>
         </button>
+        <button type="button" class="nav-tab" data-page="backup">
+          <span data-i18n="navBackup">6. Backup &amp; Restore</span>
+        </button>
       </nav>
     </header>
 
@@ -483,6 +486,42 @@
           </button>
         </div>
         <div id="historyListContainer" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- PAGE 6: BACKUP & RESTORE -->
+    <section id="page-backup" class="page-view hidden" aria-label="Backup and restore page">
+      <div class="card backup-card">
+        <div class="card-header">
+          <div>
+            <h2 data-i18n="backupRestoreTitle">Backup &amp; Restore</h2>
+            <p class="card-subtitle" data-i18n="backupRestoreSubtitle">Save or restore your full session to a downloadable file</p>
+          </div>
+          <span id="backupActiveLobby" class="count-pill"></span>
+        </div>
+
+        <div id="backupStats" class="summary-strip"></div>
+
+        <div class="backup-actions">
+          <button id="downloadBackupBtn" type="button" class="btn btn-secondary" data-i18n="btnBackup">
+            ⬇ Download Backup
+          </button>
+          <button id="restoreBackupBtn" type="button" class="btn btn-secondary" data-i18n="btnRestore">
+            ⬆ Restore Backup
+          </button>
+          <input id="restoreBackupInput" type="file" accept="application/json,.json" hidden />
+        </div>
+
+        <p class="backup-note" data-i18n="backupDesc">Export players, settings, champion pool, leaderboard and history to a portable file you can keep or share.</p>
+        <p class="backup-note" data-i18n="restoreDesc">Load a backup file. All stored lobbies in it are restored (restores on top of current data).</p>
+
+        <div class="backup-danger-zone">
+          <div>
+            <h3 data-i18n="resetAllTitle">Reset Everything</h3>
+            <p class="backup-note" data-i18n="resetAllDesc">Wipes registered players, match logs and history for this lobby, and resets the custom champion pool to the full roster. The champion database itself is left untouched.</p>
+          </div>
+          <button id="resetAllBtn" type="button" class="btn btn-danger" data-i18n="btnResetAll">Reset Everything</button>
+        </div>
       </div>
     </section>
     </main>

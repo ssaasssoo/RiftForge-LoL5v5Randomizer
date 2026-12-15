@@ -6,9 +6,30 @@ export const TRANSLATIONS = {
     navPool: '3. Champion Pool',
     navLeaderboard: '4. Leaderboard',
     navHistory: '5. History',
+    navBackup: '6. Backup & Restore',
     catalogLoading: 'Loading roster…',
     catalogLive: 'Patch {version} · {count} Champs',
     catalogOffline: 'Built-in · {count} Champs',
+
+    // Backup & Restore
+    backupRestoreTitle: 'Backup & Restore',
+    backupRestoreSubtitle: 'Save or restore your full session to a downloadable file',
+    btnBackup: '⬇ Download Backup',
+    btnRestore: '⬆ Restore Backup',
+    backupDesc: 'Export players, settings, champion pool, leaderboard and history to a portable file you can keep or share.',
+    restoreDesc: 'Load a backup file. All stored lobbies in it are restored (restores on top of current data).',
+    toastBackupDownloaded: 'Backup downloaded ({ns})',
+    toastRestored: 'Restored {count} lobby(ies) from backup',
+    toastRestoreInvalid: 'Could not read backup file',
+    backupActiveLobby: 'Active lobby: {ns}',
+    statHistory: 'History Entries',
+    statPool: 'Pool Champions',
+
+    resetAllTitle: 'Reset Everything',
+    resetAllDesc: 'Wipes registered players, match logs and history for this lobby, and resets the custom champion pool to the full roster. The champion database itself is left untouched.',
+    btnResetAll: 'Reset Everything',
+    resetAllConfirm: 'Reset everything for lobby "{ns}"? This clears registered players, match logs and history, and resets the custom champion pool. This cannot be undone.',
+    toastResetAll: 'Everything reset to blank state',
 
     // Namespace / Lobby
     nsDefault: 'default',
@@ -91,7 +112,7 @@ export const TRANSLATIONS = {
     rerollPlayerTitle: "Reroll {name}'s champion",
     adminResultTitle: 'Admin: Record Match Result',
     adminResultDefault: 'Register the winning team to update the persistent player leaderboard.',
-    adminResultRecorded: 'Recorded {count} game{plural} for this lobby (latest: {winner}). Click again to record another game.',
+    adminResultRecorded: 'Recorded {count} game{plural} for this lobby — {winner} (Blue {blueWins} · Red {redWins}). Click again to record another game.',
     btnBlueWon: 'Blue Team Won',
     btnRedWon: 'Red Team Won',
     badgeShuffledTeams: 'Shuffled Teams',
@@ -165,7 +186,7 @@ export const TRANSLATIONS = {
     btnClearHistory: 'Clear History',
     historyEmpty: 'No custom lobbies generated yet.',
     btnOpenInLobby: 'Open in Lobby',
-    historyWinnerLabel: ' · Winner: {team}',
+    historyScoreLabel: ' · {blue}B–{red}R',
 
     // Roles & Classes
     roleLabels: {
@@ -218,9 +239,30 @@ export const TRANSLATIONS = {
     navPool: '3. Pool Campioni',
     navLeaderboard: '4. Classifica',
     navHistory: '5. Cronologia',
+    navBackup: '6. Backup & Ripristino',
     catalogLoading: 'Caricamento roster…',
     catalogLive: 'Patch {version} · {count} Campioni',
     catalogOffline: 'Locale · {count} Campioni',
+
+    // Backup & Restore
+    backupRestoreTitle: 'Backup & Ripristino',
+    backupRestoreSubtitle: 'Salva o ripristina la tua sessione in un file scaricabile',
+    btnBackup: '⬇ Scarica Backup',
+    btnRestore: '⬆ Ripristina Backup',
+    backupDesc: 'Esporta giocatori, impostazioni, pool di campioni, classifica e cronologia in un file portatile.',
+    restoreDesc: 'Carica un file di backup. Tutte le lobby salvate al suo interno verranno ripristinate (in sommagione con i dati attuali).',
+    toastBackupDownloaded: 'Backup scaricato ({ns})',
+    toastRestored: 'Ripristinate {count} lobby dal backup',
+    toastRestoreInvalid: 'Impossibile leggere il file di backup',
+    backupActiveLobby: 'Lobby attiva: {ns}',
+    statHistory: 'Voci Cronologia',
+    statPool: 'Campioni nel Pool',
+
+    resetAllTitle: 'Reimposta Tutto',
+    resetAllDesc: 'Elimina i giocatori registrati, le partite registrate e la cronologia di questa lobby, e reimposta il pool di campioni personalizzato al roster completo. Il database dei campioni non viene toccato.',
+    btnResetAll: 'Reimposta Tutto',
+    resetAllConfirm: 'Reimpostare tutto per la lobby "{ns}"? Verranno cancellati i giocatori registrati, le partite registrate e la cronologia, e il pool di campioni personalizzato tornerà al roster completo. Operazione irreversibile.',
+    toastResetAll: 'Tutto reimpostato allo stato iniziale',
 
     // Namespace / Lobby
     nsDefault: 'default',
@@ -303,7 +345,7 @@ export const TRANSLATIONS = {
     rerollPlayerTitle: 'Cambia il campione di {name}',
     adminResultTitle: 'Admin: Registra Risultato Partita',
     adminResultDefault: 'Registra la squadra vincitrice per aggiornare la classifica persistente.',
-    adminResultRecorded: 'Registrate {count} partit{plural} per questa lobby (ultima: {winner}). Clicca di nuovo per registrarne un’altra.',
+    adminResultRecorded: 'Registrate {count} partit{plural} per questa lobby — {winner} (Blu {blueWins} · Rossa {redWins}). Clicca di nuovo per registrarne un’altra.',
     btnBlueWon: 'Ha vinto la Squadra Blu',
     btnRedWon: 'Ha vinto la Squadra Rossa',
     badgeShuffledTeams: 'Squadre Mescolate',
@@ -377,7 +419,7 @@ export const TRANSLATIONS = {
     btnClearHistory: 'Svuota Cronologia',
     historyEmpty: 'Nessuna lobby generata.',
     btnOpenInLobby: 'Apri in Lobby',
-    historyWinnerLabel: ' · Vincitore: {team}',
+    historyScoreLabel: ' · {blue}B–{red}R',
 
     // Roles & Classes
     roleLabels: {
