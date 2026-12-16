@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-- Nothing in progress.
+- Include `riot.txt` in the GitHub Pages release artifact so Riot's domain verification URL resolves.
 
 ---
 
