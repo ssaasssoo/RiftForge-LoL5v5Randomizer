@@ -244,3 +244,225 @@ test('rerollSingleChampion, rerollTeamChampions, and rerollTeamRoles preserve co
   assert.match(discordText, /RED TEAM/);
   assert.match(discordText, /Player1/);
 });
+
+test('validateSetup in ARAM mode supports 2–10 players with gaps and enforces mode-specific locks', () => {
+  // Rejects fewer than 2 players
+  const onePlayer = makePlayers([
+    { name: 'Solo' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+  ]);
+  const resTooFew = validateSetup(onePlayer, { gameMode: 'aram', teamMode: 'shuffle' });
+  assert.equal(resTooFew.valid, false);
+  assert.match(resTooFew.errors[0], /at least 2 player/i);
+
+  // Accepts odd count with gaps and ignores duplicate role locks
+  const fiveWithGaps = makePlayers([
+    { name: 'A', lockedRole: 'MID' },
+    { name: '' },
+    { name: 'B', lockedRole: 'MID' },
+    { name: 'C' },
+    { name: '' },
+    { name: 'D', lockedRole: 'MID' },
+    { name: '' },
+    { name: 'E' },
+    { name: '' },
+    { name: '' },
+  ]);
+  const resFive = validateSetup(fiveWithGaps, { gameMode: 'aram', teamMode: 'keep' });
+  assert.equal(resFive.valid, true);
+
+  // Enforces Math.ceil(N/2) team lock cap in shuffle mode (5 players => max 3 per side)
+  const overLocked = makePlayers([
+    { name: 'A', teamLock: 'BLUE' },
+    { name: 'B', teamLock: 'BLUE' },
+    { name: 'C', teamLock: 'BLUE' },
+    { name: 'D', teamLock: 'BLUE' },
+    { name: 'E' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+  ]);
+  const resOverLocked = validateSetup(overLocked, { gameMode: 'aram', teamMode: 'shuffle' });
+  assert.equal(resOverLocked.valid, false);
+  assert.match(resOverLocked.errors[0], /3 max for 5 players/i);
+
+  // Keep mode requires at least 1 player per side
+  const onlyBlue = makePlayers([
+    { name: 'A' },
+    { name: 'B' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+  ]);
+  const resOnlyBlue = validateSetup(onlyBlue, { gameMode: 'aram', teamMode: 'keep' });
+  assert.equal(resOnlyBlue.valid, false);
+  assert.match(resOnlyBlue.errors[0], /at least 1 player/i);
+});
+
+test('assignTeams in ARAM mode forms smaller even/odd teams and honors locks', () => {
+  // 2 players => 1v1
+  const two = makePlayers([
+    { name: 'P1' },
+    { name: 'P2' },
+    ...Array.from({ length: 8 }, () => ({ name: '' })),
+  ]);
+  const m2 = assignTeams(two, { gameMode: 'aram', teamMode: 'shuffle', rng: createSeededRng(1) });
+  assert.equal(m2.blue.length, 1);
+  assert.equal(m2.red.length, 1);
+
+  // 6 players => 3v3
+  const six = makePlayers([
+    ...Array.from({ length: 6 }, (_, i) => ({ name: `P${i + 1}` })),
+    ...Array.from({ length: 4 }, () => ({ name: '' })),
+  ]);
+  const m6 = assignTeams(six, { gameMode: 'aram', teamMode: 'shuffle', rng: createSeededRng(2) });
+  assert.equal(m6.blue.length, 3);
+  assert.equal(m6.red.length, 3);
+
+  // 5 players => 3v2 or 2v3 (difference of 1)
+  const five = makePlayers([
+    ...Array.from({ length: 5 }, (_, i) => ({ name: `P${i + 1}` })),
+    ...Array.from({ length: 5 }, () => ({ name: '' })),
+  ]);
+  const m5 = assignTeams(five, { gameMode: 'aram', teamMode: 'shuffle', rng: createSeededRng(3) });
+  assert.equal(m5.blue.length + m5.red.length, 5);
+  assert.equal(Math.abs(m5.blue.length - m5.red.length), 1);
+
+  // 7 players => 4v3 or 3v4
+  const seven = makePlayers([
+    ...Array.from({ length: 7 }, (_, i) => ({ name: `P${i + 1}` })),
+    ...Array.from({ length: 3 }, () => ({ name: '' })),
+  ]);
+  const m7 = assignTeams(seven, { gameMode: 'aram', teamMode: 'shuffle', rng: createSeededRng(4) });
+  assert.equal(m7.blue.length + m7.red.length, 7);
+  assert.equal(Math.abs(m7.blue.length - m7.red.length), 1);
+
+  // 5 players with 3 locked RED => 2v3
+  const lockedRed = makePlayers([
+    { name: 'R1', teamLock: 'RED' },
+    { name: 'R2', teamLock: 'RED' },
+    { name: 'R3', teamLock: 'RED' },
+    { name: 'A1' },
+    { name: 'A2' },
+    ...Array.from({ length: 5 }, () => ({ name: '' })),
+  ]);
+  const mLocked = assignTeams(lockedRed, {
+    gameMode: 'aram',
+    teamMode: 'shuffle',
+    rng: createSeededRng(5),
+  });
+  assert.equal(mLocked.blue.length, 2);
+  assert.equal(mLocked.red.length, 3);
+  assert.ok(mLocked.red.some((p) => p.name === 'R1'));
+  assert.ok(mLocked.red.some((p) => p.name === 'R2'));
+  assert.ok(mLocked.red.some((p) => p.name === 'R3'));
+
+  // Keep mode with uneven filled slots (3 blue, 2 red)
+  const keepOdd = makePlayers([
+    { name: 'B1' },
+    { name: 'B2' },
+    { name: 'B3' },
+    { name: '' },
+    { name: '' },
+    { name: 'R1' },
+    { name: 'R2' },
+    { name: '' },
+    { name: '' },
+    { name: '' },
+  ]);
+  const mKeep = assignTeams(keepOdd, { gameMode: 'aram', teamMode: 'keep' });
+  assert.deepEqual(mKeep.blue.map((p) => p.name), ['B1', 'B2', 'B3']);
+  assert.deepEqual(mKeep.red.map((p) => p.name), ['R1', 'R2']);
+});
+
+test('generateCustomMatch in ARAM mode disables roles, handles odd teams, rerolls, and formats Discord output', () => {
+  const rng = createSeededRng(88);
+  const sevenPlayers = makePlayers([
+    ...Array.from({ length: 7 }, (_, i) => ({ name: `Aram${i + 1}`, lockedRole: 'TOP' })),
+    ...Array.from({ length: 3 }, () => ({ name: '' })),
+  ]);
+
+  let match = generateCustomMatch(
+    {
+      players: sevenPlayers,
+      gameMode: 'aram',
+      teamMode: 'shuffle',
+      roleMode: 'random',
+      championMode: 'role', // Should fall back to 'all'
+      duplicateRule: 'unique_match',
+      filterCustomByRole: true,
+    },
+    CHAMPIONS,
+    rng
+  );
+
+  assert.equal(match.settings.gameMode, 'aram');
+  assert.equal(match.settings.roleMode, 'none');
+  assert.equal(match.settings.championMode, 'all');
+  assert.equal(match.settings.filterCustomByRole, false);
+
+  const allSlots = [...match.blue, ...match.red];
+  assert.equal(allSlots.length, 7);
+  assert.equal(Math.abs(match.blue.length - match.red.length), 1);
+  assert.ok(allSlots.every((s) => s && s.role === null && s.champion));
+  assert.equal(new Set(allSlots.map((s) => s.champion.id)).size, 7);
+
+  // Reroll role is a no-op in ARAM
+  const beforeRoleReroll = match;
+  assert.equal(rerollTeamRoles(match, 'blue', CHAMPIONS, {}, rng), beforeRoleReroll);
+
+  // Reroll single and team champions preserve uniqueness and team size
+  const oldChampId = match.blue[0].champion.id;
+  match = rerollSingleChampion(match, 'blue', 0, CHAMPIONS, {}, rng);
+  assert.notEqual(match.blue[0].champion.id, oldChampId);
+  assert.equal(new Set([...match.blue, ...match.red].map((s) => s.champion.id)).size, 7);
+
+  match = rerollTeamChampions(match, 'red', CHAMPIONS, {}, rng);
+  assert.equal(new Set([...match.blue, ...match.red].map((s) => s.champion.id)).size, 7);
+
+  const discordText = formatLobbyForDiscord(match);
+  assert.match(discordText, new RegExp(`ARAM CUSTOM LOBBY \\(${match.blue.length}v${match.red.length}\\)`));
+
+  // Custom pool error message uses actual ARAM player count instead of hardcoded 10
+  assert.throws(
+    () =>
+      generateCustomMatch(
+        {
+          players: sevenPlayers,
+          gameMode: 'aram',
+          teamMode: 'shuffle',
+          championMode: 'custom',
+          duplicateRule: 'unique_match',
+          customPoolIds: ['Ahri', 'Lux', 'Jinx'],
+        },
+        CHAMPIONS,
+        rng
+      ),
+    /7 needed/i
+  );
+});
+
+test('Summoner Rift mode still requires all 10 players', () => {
+  const ninePlayers = makePlayers([
+    ...Array.from({ length: 9 }, (_, i) => ({ name: `SR${i + 1}` })),
+    { name: '' },
+  ]);
+  const res = validateSetup(ninePlayers, { gameMode: 'sr', teamMode: 'shuffle' });
+  assert.equal(res.valid, false);
+  assert.match(res.errors[0], /all 10 player names/i);
+});

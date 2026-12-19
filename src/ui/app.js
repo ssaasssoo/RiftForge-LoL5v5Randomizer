@@ -56,6 +56,8 @@ const els = {
   catalogStatusBadge: document.getElementById('catalogStatusBadge'),
 
   // Setup page
+  rosterTitle: document.getElementById('rosterTitle'),
+  rosterSubtitle: document.getElementById('rosterSubtitle'),
   playerCountBadge: document.getElementById('playerCountBadge'),
   toggleBulkPasteBtn: document.getElementById('toggleBulkPasteBtn'),
   swapTeamsBtn: document.getElementById('swapTeamsBtn'),
@@ -65,8 +67,12 @@ const els = {
   applyBulkPasteBtn: document.getElementById('applyBulkPasteBtn'),
   cancelBulkPasteBtn: document.getElementById('cancelBulkPasteBtn'),
   playerRowsContainer: document.getElementById('playerRowsContainer'),
+  gameModeHint: document.getElementById('gameModeHint'),
+  teamFormationLabel: document.getElementById('teamFormationLabel'),
   teamModeHint: document.getElementById('teamModeHint'),
+  roleRandomizerGroup: document.getElementById('roleRandomizerGroup'),
   roleModeHint: document.getElementById('roleModeHint'),
+  champModeRoleBtn: document.getElementById('champModeRoleBtn'),
   customPoolSummaryBox: document.getElementById('customPoolSummaryBox'),
   customPoolCountText: document.getElementById('customPoolCountText'),
   goToPoolPageBtn: document.getElementById('goToPoolPageBtn'),
@@ -289,6 +295,7 @@ function handleResetAll() {
   const defaults = {
     players: createDefaultPlayers(),
     settings: {
+      gameMode: 'sr',
       teamMode: 'shuffle',
       roleMode: 'random',
       championMode: 'all',
@@ -386,8 +393,9 @@ function createChampionAvatar(champion, className = 'champ-avatar') {
 
 function updatePlayerCountBadge() {
   const filled = appState.players.filter((p) => p.name.trim().length > 0).length;
+  const isAram = appState.settings.gameMode === 'aram';
   els.playerCountBadge.textContent = `${filled} / 10`;
-  els.playerCountBadge.classList.toggle('complete', filled === 10);
+  els.playerCountBadge.classList.toggle('complete', isAram ? filled >= 2 : filled === 10);
 }
 
 function cycleTeamLock(current) {
@@ -401,8 +409,9 @@ function renderPlayerRows() {
   container.replaceChildren();
 
   const isKeepMode = appState.settings.teamMode === 'keep';
+  const isAram = appState.settings.gameMode === 'aram';
   const rolesActive =
-    appState.settings.roleMode !== 'none' || appState.settings.championMode === 'role';
+    !isAram && (appState.settings.roleMode !== 'none' || appState.settings.championMode === 'role');
 
   appState.players.forEach((player, idx) => {
     if (isKeepMode && idx === 0) {
@@ -497,7 +506,8 @@ function renderPlayerRows() {
 }
 
 function renderSettingsUI() {
-  const { teamMode, roleMode, championMode, filterCustomByRole } = appState.settings;
+  const { gameMode, teamMode, roleMode, championMode, filterCustomByRole } = appState.settings;
+  const isAram = gameMode === 'aram';
 
   document.querySelectorAll('[data-setting]').forEach((btn) => {
     const key = btn.dataset.setting;
@@ -505,10 +515,49 @@ function renderSettingsUI() {
     btn.classList.toggle('active', appState.settings[key] === val);
   });
 
-  els.teamModeHint.textContent =
-    teamMode === 'shuffle' ? tr('hintTeamShuffle') : tr('hintTeamKeep');
+  if (els.gameModeHint) {
+    els.gameModeHint.textContent = isAram ? tr('hintGameModeARAM') : tr('hintGameModeSR');
+  }
+  if (els.rosterTitle) {
+    els.rosterTitle.textContent = isAram ? tr('rosterTitleAram') : tr('rosterTitle');
+  }
+  if (els.rosterSubtitle) {
+    els.rosterSubtitle.textContent = isAram ? tr('rosterSubtitleAram') : tr('rosterSubtitle');
+  }
+  if (els.teamFormationLabel) {
+    els.teamFormationLabel.textContent = isAram
+      ? tr('labelTeamFormationAram')
+      : tr('labelTeamFormation');
+  }
+  if (els.generateMatchBtn) {
+    els.generateMatchBtn.textContent = isAram
+      ? tr('btnGenerateMatchAram')
+      : tr('btnGenerateMatch');
+  }
 
-  if (championMode === 'role' && roleMode === 'none') {
+  els.teamModeHint.textContent = isAram
+    ? teamMode === 'shuffle'
+      ? tr('hintTeamShuffleAram')
+      : tr('hintTeamKeepAram')
+    : teamMode === 'shuffle'
+    ? tr('hintTeamShuffle')
+    : tr('hintTeamKeep');
+
+  if (els.roleRandomizerGroup) {
+    els.roleRandomizerGroup.classList.toggle('disabled', isAram);
+    els.roleRandomizerGroup.setAttribute('aria-disabled', String(isAram));
+  }
+  document.querySelectorAll('[data-setting="roleMode"]').forEach((btn) => {
+    btn.disabled = isAram;
+  });
+
+  if (els.champModeRoleBtn) {
+    els.champModeRoleBtn.disabled = isAram;
+  }
+
+  if (isAram) {
+    els.roleModeHint.textContent = tr('hintRoleDisabledAram');
+  } else if (championMode === 'role' && roleMode === 'none') {
     els.roleModeHint.textContent = tr('hintRoleAuto');
   } else if (roleMode === 'random') {
     els.roleModeHint.textContent = tr('hintRoleRandom');
@@ -524,11 +573,12 @@ function renderSettingsUI() {
     total: appState.catalog.length,
   });
 
-  const showCustomRoleCheckbox = championMode === 'custom' && roleMode !== 'none';
+  const showCustomRoleCheckbox = !isAram && championMode === 'custom' && roleMode !== 'none';
   els.filterCustomByRoleLabel.classList.toggle('hidden', !showCustomRoleCheckbox);
   els.filterCustomByRoleCheckbox.checked = Boolean(filterCustomByRole);
 
   els.duplicateRuleGroup.classList.toggle('hidden', championMode === 'none');
+  updatePlayerCountBadge();
   updateNavBadges();
 }
 
@@ -614,16 +664,21 @@ function buildTeamSlotCard(slot, teamKey, slotIndex, matchSettings) {
     rerollBtn.setAttribute('aria-label', tr('rerollPlayerTitle', { name: slot.name }));
     rerollBtn.addEventListener('click', () => {
       try {
+        const matchIsAram = appState.currentMatch.settings?.gameMode === 'aram';
+        const matchChampMode =
+          matchIsAram && appState.currentMatch.settings?.championMode === 'role'
+            ? 'all'
+            : appState.currentMatch.settings?.championMode || appState.settings.championMode;
         appState.currentMatch = rerollSingleChampion(
           appState.currentMatch,
           teamKey,
           slotIndex,
           appState.catalog,
           {
-            championMode: appState.settings.championMode,
+            championMode: matchChampMode,
             duplicateRule: appState.settings.duplicateRule,
             customPoolIds: appState.customPoolIds,
-            filterCustomByRole: appState.settings.filterCustomByRole,
+            filterCustomByRole: matchIsAram ? false : appState.settings.filterCustomByRole,
           }
         );
         persist();
@@ -672,7 +727,13 @@ function renderMatchLobby() {
     keep: tr('badgeManualTeams'),
   };
 
+  const gameModeBadge =
+    match.settings?.gameMode === 'aram'
+      ? tr('badgeGameModeARAM', { blue: match.blue.length, red: match.red.length })
+      : tr('badgeGameModeSR');
+
   [
+    gameModeBadge,
     teamNames[match.settings.teamMode],
     roleNames[match.settings.roleMode],
     modeNames[match.settings.championMode],
@@ -757,6 +818,7 @@ function handleGenerateMatch() {
     const match = generateCustomMatch(
       {
         players: appState.players,
+        gameMode: appState.settings.gameMode,
         teamMode: appState.settings.teamMode,
         roleMode: appState.settings.roleMode,
         championMode: appState.settings.championMode,
@@ -889,11 +951,14 @@ function renderPoolChampionGrid() {
     });
   }
 
+  const isAram = appState.settings.gameMode === 'aram';
+  const filledCount = appState.players.filter((p) => p.name.trim().length > 0).length;
+  const activeCount = isAram ? Math.max(2, filledCount) : 10;
   const minNeeded =
     appState.settings.duplicateRule === 'unique_match'
-      ? 10
+      ? activeCount
       : appState.settings.duplicateRule === 'unique_team'
-      ? 5
+      ? Math.ceil(activeCount / 2)
       : 1;
 
   if (selectedSet.size < minNeeded) {
@@ -1147,7 +1212,11 @@ function renderHistoryPage() {
         count: recordedForEntry.length,
       });
     }
-    meta.textContent = `${timeStr} · ${entry.settings.championMode.toUpperCase()}${resultLabel}`;
+    const modeTag =
+      entry.settings?.gameMode === 'aram'
+        ? `ARAM ${entry.blue.length}v${entry.red.length}`
+        : '5v5';
+    meta.textContent = `${timeStr} · ${modeTag} · ${entry.settings.championMode.toUpperCase()}${resultLabel}`;
 
     const teams = document.createElement('div');
     teams.className = 'history-item-teams';
@@ -1281,9 +1350,13 @@ function wireEvents() {
   // Settings
   document.querySelectorAll('[data-setting]').forEach((btn) => {
     btn.addEventListener('click', () => {
+      if (btn.disabled) return;
       const key = btn.dataset.setting;
       const val = btn.dataset.value;
       appState.settings[key] = val;
+      if (key === 'gameMode' && val === 'aram' && appState.settings.championMode === 'role') {
+        appState.settings.championMode = 'all';
+      }
       showFeedback('');
       persist();
       renderSettingsUI();
@@ -1303,15 +1376,20 @@ function wireEvents() {
   const handleTeamChampReroll = (teamKey) => {
     if (!appState.currentMatch) return;
     try {
+      const matchIsAram = appState.currentMatch.settings?.gameMode === 'aram';
+      const matchChampMode =
+        matchIsAram && appState.currentMatch.settings?.championMode === 'role'
+          ? 'all'
+          : appState.currentMatch.settings?.championMode || appState.settings.championMode;
       appState.currentMatch = rerollTeamChampions(
         appState.currentMatch,
         teamKey,
         appState.catalog,
         {
-          championMode: appState.settings.championMode,
+          championMode: matchChampMode,
           duplicateRule: appState.settings.duplicateRule,
           customPoolIds: appState.customPoolIds,
-          filterCustomByRole: appState.settings.filterCustomByRole,
+          filterCustomByRole: matchIsAram ? false : appState.settings.filterCustomByRole,
         }
       );
       persist();

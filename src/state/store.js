@@ -67,6 +67,7 @@ export function createDefaultState(allChampionIds = []) {
     language: 'en',
     players: createDefaultPlayers(),
     settings: {
+      gameMode: 'sr',
       teamMode: 'shuffle',
       roleMode: 'random',
       championMode: 'all',
@@ -111,9 +112,11 @@ function buildStateFromParsed(parsed, allChampionIds = []) {
         }))
       : defaults.players;
 
+  const rawSettings = parsed.settings || {};
   const settings = {
     ...defaults.settings,
-    ...(parsed.settings || {}),
+    ...rawSettings,
+    gameMode: rawSettings.gameMode === 'aram' ? 'aram' : 'sr',
   };
 
   const validIdSet = new Set(allChampionIds);

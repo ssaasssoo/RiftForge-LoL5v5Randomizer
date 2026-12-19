@@ -1,6 +1,7 @@
 export const TRANSLATIONS = {
   en: {
-    brandSubtitle: 'LoL 5v5 Custom Game Setup, Randomizer & Leaderboard',
+    brandSubtitle: 'LoL Custom Game Setup, Randomizer & Leaderboard',
+    footerDesc: 'LoL Custom Game Extractor & Leaderboard',
     navSetup: '1. Setup',
     navLobby: '2. Match Lobby',
     navPool: '3. Champion Pool',
@@ -45,6 +46,8 @@ export const TRANSLATIONS = {
     // Setup Page
     rosterTitle: '10-Player Roster',
     rosterSubtitle: 'Enter all 10 summoners to form Blue (5) vs Red (5)',
+    rosterTitleAram: 'ARAM Roster (2–10 Players)',
+    rosterSubtitleAram: 'Enter 2 to 10 summoners — supports smaller & odd-sized teams (e.g. 3v2, 4v3)',
     btnPasteNames: 'Paste 10 Names',
     btnSwapTeams: 'Swap 1-5 ↔ 6-10',
     btnClearNames: 'Clear Names',
@@ -63,11 +66,19 @@ export const TRANSLATIONS = {
 
     settingsTitle: 'Randomizer Settings',
     settingsSubtitle: 'Configure teams, roles, and champion pools',
+    labelGameMode: 'Game Mode',
+    gameModeSR: "Summoner's Rift (5v5)",
+    gameModeARAM: 'ARAM (2–10)',
+    hintGameModeSR: 'Classic 5v5 with lane roles. Requires all 10 players.',
+    hintGameModeARAM: 'Howling Abyss — no lane roles. Supports 2–10 players, including odd-sized teams (e.g. 3v2).',
     labelTeamFormation: 'Team Formation (5v5)',
+    labelTeamFormationAram: 'Team Formation (ARAM)',
     teamShuffle: 'Shuffle Teams',
     teamKeep: 'Keep Slots (1-5 / 6-10)',
     hintTeamShuffle: 'Randomly splits all 10 players into Blue (5) and Red (5). Pin captains with Any/Blue/Red.',
     hintTeamKeep: 'Slots 1–5 form Blue Team and slots 6–10 form Red Team without shuffling players.',
+    hintTeamShuffleAram: 'Randomly splits 2–10 players into teams (odd counts differ by 1 player). Pin players with Any/Blue/Red.',
+    hintTeamKeepAram: 'Filled slots in 1–5 form Blue Team and filled slots in 6–10 form Red Team (min 1 per side).',
 
     labelRoleRandomizer: 'Role Randomizer',
     roleRandom: 'Randomize Roles',
@@ -77,6 +88,7 @@ export const TRANSLATIONS = {
     hintRoleRandom: 'Randomly assigns Top, Jungle, Mid, ADC, and Support on each team (respects locked roles).',
     hintRoleStandard: 'Assigns roles in standard order (Top → Support) unless a player has a locked role.',
     hintRoleOff: 'No lane roles assigned to players.',
+    hintRoleDisabledAram: 'Roles are disabled in ARAM (Howling Abyss has no lane roles).',
 
     labelChampionRandomizer: 'Champion Randomizer',
     champModeAllTitle: 'All Champions',
@@ -98,10 +110,11 @@ export const TRANSLATIONS = {
     dupUniqueTeam: 'Allow Mirrors',
     dupAllowAll: 'Allow All',
     btnGenerateMatch: 'Generate 5v5 Match',
+    btnGenerateMatchAram: 'Generate ARAM Match',
 
     // Lobby Page
-    emptyLobbyTitle: 'No Active 5v5 Match Yet',
-    emptyLobbyDesc: 'Head to 1. Setup, enter all 10 player names, and click Generate 5v5 Match to launch your lobby.',
+    emptyLobbyTitle: 'No Active Custom Game Yet',
+    emptyLobbyDesc: 'Head to 1. Setup, enter your player names, and generate a custom game to launch your lobby.',
     btnGoToSetup: 'Go to Setup',
     btnCopyLobby: 'Copy Lobby (Discord)',
     btnRerollMatch: 'Reroll Match',
@@ -115,6 +128,8 @@ export const TRANSLATIONS = {
     adminResultRecorded: 'Recorded {count} game{plural} for this lobby — {winner} (Blue {blueWins} · Red {redWins}). Click again to record another game.',
     btnBlueWon: 'Blue Team Won',
     btnRedWon: 'Red Team Won',
+    badgeGameModeSR: "Summoner's Rift",
+    badgeGameModeARAM: 'ARAM ({blue}v{red})',
     badgeShuffledTeams: 'Shuffled Teams',
     badgeManualTeams: 'Manual Slot Teams',
     badgeRandomRoles: 'Randomized Roles',
@@ -182,7 +197,7 @@ export const TRANSLATIONS = {
 
     // History Page
     historyTitle: 'Recent Generated Lobbies',
-    historySubtitle: 'Up to 15 most recent 5v5 setups',
+    historySubtitle: 'Up to 15 most recent custom game setups',
     btnClearHistory: 'Clear History',
     historyEmpty: 'No custom lobbies generated yet.',
     btnOpenInLobby: 'Open in Lobby',
@@ -216,7 +231,7 @@ export const TRANSLATIONS = {
     toastNoNamesPasted: 'No player names found in pasted text.',
     toastFilledSlots: 'Filled {count} player slots',
     toastSwappedSlots: 'Swapped slots 1–5 and 6–10',
-    toastCopiedLobby: 'Copied 5v5 lobby to clipboard',
+    toastCopiedLobby: 'Copied custom game lobby to clipboard',
     toastClipboardBlocked: 'Clipboard access blocked by browser',
     toastRecordedWin: 'Recorded: {winner}',
     toastCustomPoolActive: 'Custom Pool active ({count} champions)',
@@ -233,7 +248,8 @@ export const TRANSLATIONS = {
   },
 
   it: {
-    brandSubtitle: 'Setup Partite Personalizzate LoL 5v5, Randomizer & Classifica',
+    brandSubtitle: 'Setup Partite Personalizzate LoL, Randomizer & Classifica',
+    footerDesc: 'Estrattore Partite Personalizzate LoL & Classifica',
     navSetup: '1. Setup',
     navLobby: '2. Lobby Match',
     navPool: '3. Pool Campioni',
@@ -278,6 +294,8 @@ export const TRANSLATIONS = {
     // Setup Page
     rosterTitle: 'Roster 10 Giocatori',
     rosterSubtitle: 'Inserisci tutti i 10 giocatori per formare Squadra Blu (5) vs Rossa (5)',
+    rosterTitleAram: 'Roster ARAM (2–10 Giocatori)',
+    rosterSubtitleAram: 'Inserisci da 2 a 10 giocatori — supporta squadre ridotte e dispari (es. 3v2, 4v3)',
     btnPasteNames: 'Incolla 10 Nomi',
     btnSwapTeams: 'Scambia 1-5 ↔ 6-10',
     btnClearNames: 'Svuota Nomi',
@@ -296,11 +314,19 @@ export const TRANSLATIONS = {
 
     settingsTitle: 'Impostazioni Randomizer',
     settingsSubtitle: 'Configura squadre, ruoli e pool di campioni',
+    labelGameMode: 'Modalità di Gioco',
+    gameModeSR: 'Landa degli Evocatori (5v5)',
+    gameModeARAM: 'ARAM (2–10)',
+    hintGameModeSR: 'Classico 5v5 con ruoli di corsia. Richiede tutti i 10 giocatori.',
+    hintGameModeARAM: 'Abisso Ululante — nessun ruolo di corsia. Supporta 2–10 giocatori, anche squadre dispari (es. 3v2).',
     labelTeamFormation: 'Formazione Squadre (5v5)',
+    labelTeamFormationAram: 'Formazione Squadre (ARAM)',
     teamShuffle: 'Mescola Squadre',
     teamKeep: 'Mantieni Slot (1-5 / 6-10)',
     hintTeamShuffle: 'Divide casualmente i 10 giocatori in Blu (5) e Rossa (5). Blocca i capitani con Auto/Blu/Rossa.',
     hintTeamKeep: 'Gli slot 1–5 formano la Squadra Blu e gli slot 6–10 la Squadra Rossa senza mescolare.',
+    hintTeamShuffleAram: 'Divide casualmente 2–10 giocatori in due squadre (con numero dispari differiscono di 1). Blocca con Auto/Blu/Rossa.',
+    hintTeamKeepAram: 'Gli slot compilati in 1–5 formano la Squadra Blu e quelli in 6–10 la Squadra Rossa (min 1 per lato).',
 
     labelRoleRandomizer: 'Randomizer Ruoli',
     roleRandom: 'Ruoli Casuali',
@@ -310,6 +336,7 @@ export const TRANSLATIONS = {
     hintRoleRandom: 'Assegna casualmente Top, Giungla, Mid, ADC e Support per ogni squadra (rispetta i ruoli bloccati).',
     hintRoleStandard: 'Assegna i ruoli in ordine standard (Top → Support) salvo ruoli bloccati.',
     hintRoleOff: 'Nessun ruolo di corsia assegnato ai giocatori.',
+    hintRoleDisabledAram: 'I ruoli sono disattivati in ARAM (non ci sono ruoli di corsia).',
 
     labelChampionRandomizer: 'Randomizer Campioni',
     champModeAllTitle: 'Tutti i Campioni',
@@ -331,10 +358,11 @@ export const TRANSLATIONS = {
     dupUniqueTeam: 'Consenti Mirror',
     dupAllowAll: 'Consenti Tutti',
     btnGenerateMatch: 'Genera Partita 5v5',
+    btnGenerateMatchAram: 'Genera Partita ARAM',
 
     // Lobby Page
-    emptyLobbyTitle: 'Nessuna Partita 5v5 Attiva',
-    emptyLobbyDesc: 'Vai su 1. Setup, inserisci tutti i 10 nomi e clicca Genera Partita 5v5 per avviare la lobby.',
+    emptyLobbyTitle: 'Nessuna Partita Personalizzata Attiva',
+    emptyLobbyDesc: 'Vai su 1. Setup, inserisci i nomi dei giocatori e genera una partita personalizzata per avviare la lobby.',
     btnGoToSetup: 'Vai al Setup',
     btnCopyLobby: 'Copia Lobby (Discord)',
     btnRerollMatch: 'Rigenera Tutto',
@@ -348,6 +376,8 @@ export const TRANSLATIONS = {
     adminResultRecorded: 'Registrate {count} partit{plural} per questa lobby — {winner} (Blu {blueWins} · Rossa {redWins}). Clicca di nuovo per registrarne un’altra.',
     btnBlueWon: 'Ha vinto la Squadra Blu',
     btnRedWon: 'Ha vinto la Squadra Rossa',
+    badgeGameModeSR: 'Landa degli Evocatori',
+    badgeGameModeARAM: 'ARAM ({blue}v{red})',
     badgeShuffledTeams: 'Squadre Mescolate',
     badgeManualTeams: 'Squadre per Slot',
     badgeRandomRoles: 'Ruoli Casuali',
@@ -415,7 +445,7 @@ export const TRANSLATIONS = {
 
     // History Page
     historyTitle: 'Ultime Lobby Generate',
-    historySubtitle: 'Fino alle ultime 15 configurazioni 5v5',
+    historySubtitle: 'Fino alle ultime 15 partite personalizzate',
     btnClearHistory: 'Svuota Cronologia',
     historyEmpty: 'Nessuna lobby generata.',
     btnOpenInLobby: 'Apri in Lobby',
@@ -449,7 +479,7 @@ export const TRANSLATIONS = {
     toastNoNamesPasted: 'Nessun nome trovato nel testo incollato.',
     toastFilledSlots: 'Compilati {count} slot giocatore',
     toastSwappedSlots: 'Scambiati slot 1–5 e 6–10',
-    toastCopiedLobby: 'Lobby 5v5 copiata negli appunti',
+    toastCopiedLobby: 'Lobby partita personalizzata copiata negli appunti',
     toastClipboardBlocked: 'Accesso agli appunti bloccato dal browser',
     toastRecordedWin: 'Registrato: {winner}',
     toastCustomPoolActive: 'Pool Personalizzato attivo ({count} campioni)',

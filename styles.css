@@ -770,6 +770,33 @@ textarea::placeholder {
   color: var(--cyan-primary);
 }
 
+.setting-group.disabled {
+  opacity: 0.48;
+  filter: grayscale(0.75);
+}
+
+.setting-group.disabled .segmented,
+.setting-group.disabled .seg-btn {
+  cursor: not-allowed;
+}
+
+.setting-group.disabled .seg-btn:hover {
+  color: var(--text-secondary);
+}
+
+.setting-group.disabled .seg-btn.active {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+.mode-tile:disabled {
+  opacity: 0.45;
+  filter: grayscale(0.75);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
 .champion-mode-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

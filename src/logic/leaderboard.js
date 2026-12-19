@@ -25,7 +25,7 @@ export function resolveWinningTeam(team, outcome = 'WIN') {
 }
 
 /**
- * Record a completed 5v5 match result into the leaderboard log.
+ * Record a completed custom game result into the leaderboard log.
  * Appends a new entry each time so the same teams can play and record multiple games without rerolling.
  */
 export function recordMatchOutcome(recordedMatches, { matchId, bluePlayers, redPlayers, team, outcome = 'WIN' }) {

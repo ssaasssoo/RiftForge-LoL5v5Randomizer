@@ -26,11 +26,66 @@ export function parseBulkPlayers(rawText) {
 }
 
 /**
- * Validate the 10-player roster and team/role lock constraints.
+ * Validate the player roster and team/role lock constraints.
+ * Supports Summoner's Rift ('sr', requires 10 players) and ARAM ('aram', supports 2–10 including odd counts).
  */
 export function validateSetup(players, options = {}) {
   const errors = [];
   const warnings = [];
+  const gameMode = options.gameMode === 'aram' ? 'aram' : 'sr';
+
+  if (gameMode === 'aram') {
+    if (!Array.isArray(players)) {
+      errors.push('Player list is required for an ARAM custom game.');
+      return { valid: false, errors, warnings };
+    }
+
+    const filled = players.filter((p) => (p.name || '').trim().length > 0);
+    if (filled.length < 2) {
+      errors.push('Enter at least 2 player names for an ARAM match.');
+    }
+
+    const seenNames = new Map();
+    const duplicateNames = new Set();
+    filled.forEach((p) => {
+      const name = p.name.trim();
+      const key = name.toLowerCase();
+      if (seenNames.has(key)) {
+        duplicateNames.add(name);
+      } else {
+        seenNames.set(key, true);
+      }
+    });
+    if (duplicateNames.size > 0) {
+      warnings.push(`Duplicate player names detected: ${Array.from(duplicateNames).join(', ')}.`);
+    }
+
+    if (options.teamMode === 'keep') {
+      const blueFilled = players.slice(0, 5).filter((p) => (p.name || '').trim().length > 0);
+      const redFilled = players.slice(5, 10).filter((p) => (p.name || '').trim().length > 0);
+      if (blueFilled.length === 0 || redFilled.length === 0) {
+        errors.push(
+          'In Keep Slots mode, enter at least 1 player in Blue (slots 1–5) and 1 player in Red (slots 6–10).'
+        );
+      }
+    } else {
+      const maxTeamSize = Math.ceil(filled.length / 2);
+      const blueLocks = filled.filter((p) => p.teamLock === 'BLUE').length;
+      const redLocks = filled.filter((p) => p.teamLock === 'RED').length;
+      if (blueLocks > maxTeamSize) {
+        errors.push(
+          `Too many players locked to Blue Team (${blueLocks}/${maxTeamSize} max for ${filled.length} players).`
+        );
+      }
+      if (redLocks > maxTeamSize) {
+        errors.push(
+          `Too many players locked to Red Team (${redLocks}/${maxTeamSize} max for ${filled.length} players).`
+        );
+      }
+    }
+
+    return { valid: errors.length === 0, errors, warnings };
+  }
 
   if (!Array.isArray(players) || players.length !== 10) {
     errors.push('Exactly 10 player slots are required for a 5v5 custom game.');
@@ -95,11 +150,17 @@ export function validateSetup(players, options = {}) {
 }
 
 /**
- * Form 2 teams of 5 players each from the 10 user-provided players.
+ * Form 2 teams from the user-provided players.
+ * Summoner's Rift ('sr'): two teams of 5 players each (10 total).
+ * ARAM ('aram'): supports 2–10 players, including odd totals (teams differ by 1 player).
  * Supports shuffling (respecting optional team locks and avoiding duplicate role locks on the same team)
  * or keeping the current 1-5 (Blue) / 6-10 (Red) split.
  */
-export function assignTeams(players, { teamMode = 'shuffle', roleMode = 'random', rng = Math.random } = {}) {
+export function assignTeams(
+  players,
+  { gameMode = 'sr', teamMode = 'shuffle', roleMode = 'random', rng = Math.random } = {}
+) {
+  const isAram = gameMode === 'aram';
   const normalized = players.map((p, idx) => ({
     id: p.id || `p-${idx + 1}`,
     name: (p.name || '').trim(),
@@ -108,31 +169,41 @@ export function assignTeams(players, { teamMode = 'shuffle', roleMode = 'random'
   }));
 
   if (teamMode === 'keep') {
-    return {
-      blue: normalized.slice(0, 5),
-      red: normalized.slice(5, 10),
-    };
+    const blueSlice = normalized.slice(0, 5);
+    const redSlice = normalized.slice(5, 10);
+    return isAram
+      ? {
+          blue: blueSlice.filter((p) => p.name.length > 0),
+          red: redSlice.filter((p) => p.name.length > 0),
+        }
+      : {
+          blue: blueSlice,
+          red: redSlice,
+        };
   }
 
-  const blueLocked = normalized.filter((p) => p.teamLock === 'BLUE');
-  const redLocked = normalized.filter((p) => p.teamLock === 'RED');
+  const activePlayers = isAram ? normalized.filter((p) => p.name.length > 0) : normalized;
+  const maxTeamSize = isAram ? Math.ceil(activePlayers.length / 2) : 5;
+
+  const blueLocked = activePlayers.filter((p) => p.teamLock === 'BLUE');
+  const redLocked = activePlayers.filter((p) => p.teamLock === 'RED');
   const autoPool = shuffleArray(
-    normalized.filter((p) => p.teamLock !== 'BLUE' && p.teamLock !== 'RED'),
+    activePlayers.filter((p) => p.teamLock !== 'BLUE' && p.teamLock !== 'RED'),
     rng
   );
 
-  if (blueLocked.length > 5 || redLocked.length > 5) {
-    throw new Error('Cannot lock more than 5 players to a single team.');
+  if (blueLocked.length > maxTeamSize || redLocked.length > maxTeamSize) {
+    throw new Error(`Cannot lock more than ${maxTeamSize} players to a single team.`);
   }
 
   const blue = [...blueLocked];
   const red = [...redLocked];
 
-  // If roles are active, try to avoid placing two players with the same lockedRole on the same team
-  const needsRoleSeparation = roleMode !== 'none';
+  // If roles are active (SR only), try to avoid placing two players with the same lockedRole on the same team
+  const needsRoleSeparation = !isAram && roleMode !== 'none';
   for (const player of autoPool) {
-    const blueHasRoom = blue.length < 5;
-    const redHasRoom = red.length < 5;
+    const blueHasRoom = blue.length < maxTeamSize;
+    const redHasRoom = red.length < maxTeamSize;
 
     if (!blueHasRoom) {
       red.push(player);
@@ -306,8 +377,12 @@ export function assignChampionsToMatch(blueSlots, redSlots, allChampions, option
               `Not enough champions in your Custom Pool for ${roleLabel} without duplicates. Add more ${roleLabel} champions, turn off "Filter custom pool by role", or allow duplicates.`
             );
           }
+          const needed =
+            duplicateRule === 'unique_match'
+              ? nextBlue.length + nextRed.length
+              : Math.max(nextBlue.length, nextRed.length);
           throw new Error(
-            `Custom Pool doesn't have enough unique champions (${duplicateRule === 'unique_match' ? '10' : '5'} needed). Add more champions or allow duplicates.`
+            `Custom Pool doesn't have enough unique champions (${needed} needed). Add more champions or allow duplicates.`
           );
         }
         throw new Error(
@@ -337,8 +412,8 @@ export function assignChampionsToMatch(blueSlots, redSlots, allChampions, option
       new Set()
     );
 
-    const outBlue = new Array(5);
-    const outRed = new Array(5);
+    const outBlue = new Array(nextBlue.length);
+    const outRed = new Array(nextRed.length);
     combined.forEach((entry, i) => {
       if (entry.team === 'blue') outBlue[entry.idx] = assignedCombined[i];
       else outRed[entry.idx] = assignedCombined[i];
@@ -354,11 +429,12 @@ export function assignChampionsToMatch(blueSlots, redSlots, allChampions, option
 }
 
 /**
- * Generate a complete 5v5 custom match setup.
+ * Generate a complete custom match setup (Summoner's Rift 5v5 or ARAM 2–10).
  */
 export function generateCustomMatch(config, allChampions, rng = Math.random) {
   const {
     players,
+    gameMode: rawGameMode = 'sr',
     teamMode = 'shuffle',
     roleMode = 'random',
     championMode = 'all',
@@ -367,16 +443,30 @@ export function generateCustomMatch(config, allChampions, rng = Math.random) {
     filterCustomByRole = false,
   } = config;
 
-  // If championMode is 'role' (Tailored to Role) and roleMode was 'none', automatically use 'random' roles
-  const effectiveRoleMode =
-    championMode === 'role' && roleMode === 'none' ? 'random' : roleMode;
+  const gameMode = rawGameMode === 'aram' ? 'aram' : 'sr';
+  const isAram = gameMode === 'aram';
 
-  const validation = validateSetup(players, { teamMode, roleMode: effectiveRoleMode });
+  // In ARAM, roles are disabled and 'role' champion tailoring falls back to 'all'.
+  // In SR, if championMode is 'role' and roleMode was 'none', automatically use 'random' roles.
+  const effectiveRoleMode = isAram
+    ? 'none'
+    : championMode === 'role' && roleMode === 'none'
+    ? 'random'
+    : roleMode;
+  const effectiveChampionMode = isAram && championMode === 'role' ? 'all' : championMode;
+  const effectiveFilterCustomByRole = isAram ? false : filterCustomByRole;
+
+  const validation = validateSetup(players, {
+    gameMode,
+    teamMode,
+    roleMode: effectiveRoleMode,
+  });
   if (!validation.valid) {
     throw new Error(validation.errors[0]);
   }
 
   const { blue, red } = assignTeams(players, {
+    gameMode,
     teamMode,
     roleMode: effectiveRoleMode,
     rng,
@@ -390,10 +480,10 @@ export function generateCustomMatch(config, allChampions, rng = Math.random) {
     redWithRoles,
     allChampions,
     {
-      championMode,
+      championMode: effectiveChampionMode,
       duplicateRule,
       customPoolIds,
-      filterCustomByRole,
+      filterCustomByRole: effectiveFilterCustomByRole,
     },
     rng
   );
@@ -403,11 +493,12 @@ export function generateCustomMatch(config, allChampions, rng = Math.random) {
     createdAt: new Date().toISOString(),
     warnings: validation.warnings,
     settings: {
+      gameMode,
       teamMode,
       roleMode: effectiveRoleMode,
-      championMode,
+      championMode: effectiveChampionMode,
       duplicateRule,
-      filterCustomByRole,
+      filterCustomByRole: effectiveFilterCustomByRole,
     },
     blue: matchWithChamps.blue,
     red: matchWithChamps.red,
@@ -532,6 +623,7 @@ export function rerollTeamChampions(match, teamKey, allChampions, options = {}, 
  * Re-roll roles for one team (and re-roll that team's champions if role-tailored mode is active).
  */
 export function rerollTeamRoles(match, teamKey, allChampions, options = {}, rng = Math.random) {
+  if (match.settings?.gameMode === 'aram') return match;
   const roleMode = match.settings?.roleMode === 'none' ? 'random' : match.settings?.roleMode || 'random';
   const targetTeam = teamKey === 'blue' ? match.blue : match.red;
   const existingChamps = targetTeam.map((s) => s.champion);
@@ -558,7 +650,7 @@ export function rerollTeamRoles(match, teamKey, allChampions, options = {}, rng 
 }
 
 /**
- * Format the generated 5v5 lobby cleanly for Discord or chat copy-paste.
+ * Format the generated custom game lobby cleanly for Discord or chat copy-paste.
  */
 export function formatLobbyForDiscord(match) {
   if (!match) return '';
@@ -569,8 +661,13 @@ export function formatLobbyForDiscord(match) {
     return `• ${rolePart}**${slot.name}**${champPart}`;
   };
 
+  const header =
+    match.settings?.gameMode === 'aram'
+      ? `⚔️ **LEAGUE OF LEGENDS ARAM CUSTOM LOBBY (${match.blue.length}v${match.red.length})** ⚔️`
+      : '⚔️ **LEAGUE OF LEGENDS 5v5 CUSTOM LOBBY** ⚔️';
+
   return [
-    '⚔️ **LEAGUE OF LEGENDS 5v5 CUSTOM LOBBY** ⚔️',
+    header,
     '',
     '🟦 **BLUE TEAM**',
     ...match.blue.map(formatSlot),

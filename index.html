@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Rift Forge — LoL 5v5 Esports Hub &amp; Randomizer</title>
+  <title>Rift Forge — LoL Custom Game Hub &amp; Randomizer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
@@ -29,7 +29,7 @@
             <div class="brand-title-row">
               <h1>RIFT<span>FORGE</span></h1>
             </div>
-            <p class="brand-subtitle" data-i18n="brandSubtitle">LoL 5v5 Custom Game Setup, Randomizer &amp; Leaderboard</p>
+            <p class="brand-subtitle" data-i18n="brandSubtitle">LoL Custom Game Setup, Randomizer &amp; Leaderboard</p>
           </div>
         </div>
 
@@ -83,8 +83,8 @@
         <div class="card roster-card">
           <div class="card-header">
             <div>
-              <h2 data-i18n="rosterTitle">10-Player Roster</h2>
-              <p class="card-subtitle" data-i18n="rosterSubtitle">Enter all 10 summoners to form Blue (5) vs Red (5)</p>
+              <h2 id="rosterTitle" data-i18n="rosterTitle">10-Player Roster</h2>
+              <p id="rosterSubtitle" class="card-subtitle" data-i18n="rosterSubtitle">Enter all 10 summoners to form Blue (5) vs Red (5)</p>
             </div>
             <span id="playerCountBadge" class="count-pill">0 / 10</span>
           </div>
@@ -129,7 +129,20 @@
           </div>
 
           <div class="setting-group">
-            <span class="setting-label" data-i18n="labelTeamFormation">Team Formation (5v5)</span>
+            <span class="setting-label" data-i18n="labelGameMode">Game Mode</span>
+            <div class="segmented" role="radiogroup" aria-label="Game mode">
+              <button type="button" class="seg-btn" data-setting="gameMode" data-value="sr" data-i18n="gameModeSR">
+                Summoner's Rift (5v5)
+              </button>
+              <button type="button" class="seg-btn" data-setting="gameMode" data-value="aram" data-i18n="gameModeARAM">
+                ARAM (2–10)
+              </button>
+            </div>
+            <p id="gameModeHint" class="setting-hint"></p>
+          </div>
+
+          <div class="setting-group">
+            <span id="teamFormationLabel" class="setting-label" data-i18n="labelTeamFormation">Team Formation (5v5)</span>
             <div class="segmented" role="radiogroup" aria-label="Team formation mode">
               <button type="button" class="seg-btn" data-setting="teamMode" data-value="shuffle" data-i18n="teamShuffle">
                 Shuffle Teams
@@ -141,7 +154,7 @@
             <p id="teamModeHint" class="setting-hint"></p>
           </div>
 
-          <div class="setting-group">
+          <div id="roleRandomizerGroup" class="setting-group">
             <span class="setting-label" data-i18n="labelRoleRandomizer">Role Randomizer</span>
             <div class="segmented" role="radiogroup" aria-label="Role randomizer mode">
               <button type="button" class="seg-btn" data-setting="roleMode" data-value="random" data-i18n="roleRandom">
@@ -164,7 +177,7 @@
                 <strong data-i18n="champModeAllTitle">All Champions</strong>
                 <span data-i18n="champModeAllDesc">Entire LoL roster</span>
               </button>
-              <button type="button" class="mode-tile" data-setting="championMode" data-value="role">
+              <button id="champModeRoleBtn" type="button" class="mode-tile" data-setting="championMode" data-value="role">
                 <strong data-i18n="champModeRoleTitle">Tailored to Role</strong>
                 <span data-i18n="champModeRoleDesc">Best picks for each role</span>
               </button>
@@ -224,9 +237,9 @@
       <div id="lobbyEmptyState" class="card empty-lobby-card">
         <div class="empty-lobby-inner">
           <div class="empty-emblem" aria-hidden="true">⚔</div>
-          <h2 data-i18n="emptyLobbyTitle">No Active 5v5 Match Yet</h2>
+          <h2 data-i18n="emptyLobbyTitle">No Active Custom Game Yet</h2>
           <p data-i18n="emptyLobbyDesc">
-            Head to 1. Setup, enter all 10 player names, and click Generate 5v5 Match to launch your lobby.
+            Head to 1. Setup, enter your player names, and generate a custom game to launch your lobby.
           </p>
           <button id="emptyGoToSetupBtn" type="button" class="btn btn-gold btn-sm" data-i18n="btnGoToSetup">
             Go to Setup
@@ -479,7 +492,7 @@
         <div class="card-header">
           <div>
             <h2 data-i18n="historyTitle">Recent Generated Lobbies</h2>
-            <p class="card-subtitle" data-i18n="historySubtitle">Up to 15 most recent 5v5 setups</p>
+            <p class="card-subtitle" data-i18n="historySubtitle">Up to 15 most recent custom game setups</p>
           </div>
           <button id="clearHistoryBtn" type="button" class="btn btn-ghost btn-xs btn-danger-text" data-i18n="btnClearHistory">
             Clear History
@@ -531,7 +544,7 @@
         <div class="footer-brand">
           <span class="footer-logo">RIFT<span>FORGE</span></span>
           <span class="footer-divider" aria-hidden="true">·</span>
-          <span class="footer-desc">LoL 5v5 Custom Game Extractor &amp; Leaderboard</span>
+          <span class="footer-desc" data-i18n="footerDesc">LoL Custom Game Extractor &amp; Leaderboard</span>
         </div>
         <div class="footer-credits">
           <span class="footer-author">by <strong>Sasso</strong></span>
