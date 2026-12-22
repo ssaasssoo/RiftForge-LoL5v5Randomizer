@@ -6,6 +6,22 @@
 
 ## [Unreleased]
 
+**Theme:** Smaller/odd-sized custom teams (ARAM mode) and full mobile optimization.
+
+### Added
+
+- **Game Mode selector (Summoner's Rift vs ARAM):**
+  - **Summoner's Rift (5v5)** preserves the classic 10-player setup with lane roles and locks.
+  - **ARAM (2–10)** grays out and disables role-randomizer controls and **Tailored to Role**, hides role-lock dropdowns, and supports smaller and **odd-sized teams** (teams differ by 1 player when odd, e.g. `3v2`, `4v3`).
+  - Added EN/IT translations, mode badges in Match Lobby & History, ARAM Discord copy formatting, dynamic custom-pool minimums, and 4 new randomizer tests (**22 passing tests**).
+- **Dynamic mobile-optimized layout** (single page, no separate mobile site):
+  - Compact single-row mobile topbar with horizontally scrollable nav tabs and automatic active-tab scroll-into-view.
+  - Side-by-side / 2-column grids for Randomizer Settings options on phones (including 2×2 **Champion Randomizer** tiles and balanced 3-option segmented rows).
+  - Adaptive roster rows (0, 1, or 2 lock controls), stacked mobile Match Lobby cards, 2-column Champion Pool grid with scrollable filter chips, compact Leaderboard table (no forced horizontal bar overflow), `16px` inputs to avoid iOS auto-zoom, larger touch targets, `viewport-fit=cover` safe-area padding, and `theme-color`.
+
+### Changed
+
+- **Generalized "5v5" copy to "custom game"** across the UI, footer, and EN/IT translations wherever text applies to both Summoner's Rift and ARAM.
 - Include `riot.txt` in the GitHub Pages release artifact so Riot's domain verification URL resolves.
 
 ---

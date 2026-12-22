@@ -253,19 +253,31 @@ function persist(syncLeaderboard = false) {
 
 function navigateTo(pageName) {
   const target = PAGES.includes(pageName) ? pageName : 'setup';
+  const changedPage = target !== appState.activePage;
   appState.activePage = target;
   if (window.location.hash !== `#/${target}`) {
     window.location.hash = `#/${target}`;
   }
 
+  let activeTab = null;
   document.querySelectorAll('.nav-tab').forEach((tab) => {
-    tab.classList.toggle('active', tab.dataset.page === target);
+    const isActive = tab.dataset.page === target;
+    tab.classList.toggle('active', isActive);
+    if (isActive) activeTab = tab;
   });
+
+  if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+    activeTab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }
 
   PAGES.forEach((p) => {
     const el = document.getElementById(`page-${p}`);
     if (el) el.classList.toggle('hidden', p !== target);
   });
+
+  if (changedPage && typeof window.scrollTo === 'function') {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
 
   if (target === 'pool') {
     renderPoolFilterChips();
@@ -426,8 +438,13 @@ function renderPlayerRows() {
       container.appendChild(label);
     }
 
+    const showTeamLock = !isKeepMode;
+    const showRoleLock = rolesActive;
+
     const row = document.createElement('div');
     row.className = 'player-row';
+    row.classList.toggle('has-team-lock', showTeamLock);
+    row.classList.toggle('has-role-lock', showRoleLock);
 
     const num = document.createElement('span');
     num.className = 'slot-index';
