@@ -1,0 +1,9 @@
+{
+  "install": "node -e 'if (parseInt(process.versions.node, 10) < 18) { console.error(\"Node.js 18+ required, found \" + process.version); process.exit(1); } console.log(\"Node.js \" + process.version + \" ready\");' && node --check server.js && if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; fi",
+  "terminals": [
+    {
+      "name": "dev-server",
+      "command": "npm start"
+    }
+  ]
+}
