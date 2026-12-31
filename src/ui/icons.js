@@ -46,6 +46,7 @@ export function createRoleIconElement(roleId, label = roleId) {
     img.alt = label;
     img.className = 'role-official-icon';
     img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', () => {
       if (img.parentElement && ROLE_ICONS[roleId]) {
         img.parentElement.innerHTML = ROLE_ICONS[roleId];

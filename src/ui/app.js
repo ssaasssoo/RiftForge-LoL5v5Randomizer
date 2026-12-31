@@ -406,6 +406,7 @@ function createChampionAvatar(champion, className = 'champ-avatar') {
     img.alt = champion.name;
     img.loading = 'lazy';
     img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
     img.addEventListener('error', applyFallback, { once: true });
     wrap.appendChild(img);
   } else {

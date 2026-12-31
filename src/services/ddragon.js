@@ -3,6 +3,7 @@ import { CHAMPIONS, ROLE_IDS } from '../data/champions.js';
 const VERSIONS_URL = 'https://ddragon.leagueoflegends.com/api/versions.json';
 const CACHE_KEY = 'lol5v5_ddragon_cache_v1';
 const CACHE_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+export const FALLBACK_DDRAGON_VERSION = '16.24.1';
 
 const TAG_TO_FALLBACK_ROLES = {
   Fighter: ['TOP', 'JUNGLE'],
@@ -23,11 +24,12 @@ function inferRolesFromTags(tags = []) {
 }
 
 export function getChampionIconUrl(champion, version) {
-  if (!champion || !version) return null;
+  if (!champion) return null;
+  const resolvedVersion = version || FALLBACK_DDRAGON_VERSION;
   if (champion.imageFull) {
-    return `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${champion.imageFull}`;
+    return `https://ddragon.leagueoflegends.com/cdn/${resolvedVersion}/img/champion/${champion.imageFull}`;
   }
-  return `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${champion.id}.png`;
+  return `https://ddragon.leagueoflegends.com/cdn/${resolvedVersion}/img/champion/${champion.id}.png`;
 }
 
 export function mergeWithDataDragon(builtInList, ddragonData, version) {
