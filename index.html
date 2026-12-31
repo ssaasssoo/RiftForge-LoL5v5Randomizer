@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0a0a0a" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://ddragon.leagueoflegends.com https://raw.communitydragon.org; connect-src 'self' https://oxtdnshpegomtxvkqfws.supabase.co wss://oxtdnshpegomtxvkqfws.supabase.co https://ddragon.leagueoflegends.com; object-src 'none'; base-uri 'self'; form-action 'self'" />
   <meta name="description" content="Rift Forge — League of Legends 5v5 and ARAM custom game lobby builder, role and champion randomizer, custom pool deck, and persistent player leaderboard." />
   <title>Rift Forge — LoL Custom Game Hub &amp; Randomizer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -68,6 +70,25 @@
             <button type="button" class="lang-btn active" data-lang="en">EN</button>
             <button type="button" class="lang-btn" data-lang="it">IT</button>
           </div>
+
+          <button
+            type="button"
+            id="accountMenuBtn"
+            class="account-trigger-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="accountPopover"
+            aria-label="Account &amp; Cloud Sync"
+            data-i18n-title="accountBtnTitle"
+            title="Account &amp; Cloud Sync"
+          >
+            <svg id="accountTriggerIcon" class="account-trigger-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+            </svg>
+            <span id="accountTriggerInitials" class="account-trigger-initials hidden" aria-hidden="true"></span>
+            <span id="accountSyncDot" class="account-sync-dot hidden" aria-hidden="true"></span>
+          </button>
         </div>
       </div>
     </header>
@@ -612,8 +633,188 @@
     </footer>
   </div>
 
+  <div id="accountBackdrop" class="account-backdrop hidden" aria-hidden="true"></div>
+  <div id="accountPopover" class="account-popover hidden" role="dialog" aria-modal="true" aria-labelledby="accountPopoverTitle">
+    <div class="account-popover-header">
+      <h2 id="accountPopoverTitle" class="account-popover-title" data-i18n="accountPopupSignInTitle">Account Sign In</h2>
+      <button type="button" id="closeAccountPopoverBtn" class="account-close-btn" aria-label="Close account popup">&times;</button>
+    </div>
+
+    <div class="account-popover-body">
+      <!-- Signed-out: Sign In / Create Account -->
+      <div id="accountSignedOutView">
+        <p class="account-lead" data-i18n="accountSignedOutLead">Sign in to sync rosters, custom pools, leaderboards, and match history across all your browsers.</p>
+
+        <div class="account-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" id="accountTabSignInBtn" class="account-tab active" role="tab" aria-selected="true" data-auth-mode="signin" data-i18n="accountTabSignIn">Sign In</button>
+          <button type="button" id="accountTabSignUpBtn" class="account-tab" role="tab" aria-selected="false" data-auth-mode="signup" data-i18n="accountTabSignUp">Create Account</button>
+        </div>
+
+        <form id="accountAuthForm" class="account-form" novalidate>
+          <div id="accountDisplayNameField" class="account-field hidden">
+            <label for="accountSignupNameInput" data-i18n="accountLabelDisplayName">Display Name</label>
+            <input
+              id="accountSignupNameInput"
+              type="text"
+              maxlength="40"
+              autocomplete="nickname"
+              data-i18n-placeholder="accountDisplayNamePlaceholder"
+              placeholder="Summoner name (optional)"
+            />
+          </div>
+
+          <div class="account-field">
+            <label for="accountEmailInput" data-i18n="accountLabelEmail">Email</label>
+            <input
+              id="accountEmailInput"
+              type="email"
+              required
+              autocomplete="email"
+              data-i18n-placeholder="accountEmailPlaceholder"
+              placeholder="you@example.com"
+            />
+          </div>
+
+          <div class="account-field">
+            <label for="accountPasswordInput" data-i18n="accountLabelPassword">Password</label>
+            <div class="account-password-wrap">
+              <input
+                id="accountPasswordInput"
+                type="password"
+                required
+                minlength="8"
+                autocomplete="current-password"
+                data-i18n-placeholder="accountPasswordPlaceholder"
+                placeholder="At least 8 characters"
+              />
+              <button type="button" id="accountTogglePasswordBtn" class="account-eye-btn" aria-label="Show password">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="accountConfirmPasswordField" class="account-field hidden">
+            <label for="accountConfirmPasswordInput" data-i18n="accountLabelConfirmPassword">Confirm Password</label>
+            <input
+              id="accountConfirmPasswordInput"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+              data-i18n-placeholder="accountConfirmPasswordPlaceholder"
+              placeholder="Repeat your password"
+            />
+          </div>
+
+          <div id="accountAuthMessage" class="account-message hidden" role="status" aria-live="polite"></div>
+
+          <button type="submit" id="accountSubmitBtn" class="btn btn-primary account-submit-btn" data-i18n="accountBtnSignIn">Sign In</button>
+
+          <div id="accountForgotRow" class="account-link-row">
+            <button type="button" id="accountForgotPasswordBtn" class="account-link-btn" data-i18n="accountBtnForgotPassword">Forgot password?</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Password Reset Request -->
+      <div id="accountResetView" class="hidden">
+        <p class="account-lead" data-i18n="accountResetLead">Enter your account email and we will send a secure password reset link.</p>
+        <form id="accountResetForm" class="account-form" novalidate>
+          <div class="account-field">
+            <label for="accountResetEmailInput" data-i18n="accountLabelEmail">Email</label>
+            <input
+              id="accountResetEmailInput"
+              type="email"
+              required
+              autocomplete="email"
+              data-i18n-placeholder="accountEmailPlaceholder"
+              placeholder="you@example.com"
+            />
+          </div>
+          <div id="accountResetMessage" class="account-message hidden" role="status" aria-live="polite"></div>
+          <button type="submit" id="accountResetSubmitBtn" class="btn btn-primary account-submit-btn" data-i18n="accountBtnSendReset">Send Reset Link</button>
+          <div class="account-link-row">
+            <button type="button" id="accountBackToSignInBtn" class="account-link-btn" data-i18n="accountBtnBackToSignIn">Back to Sign In</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Password Recovery Callback -->
+      <div id="accountRecoveryView" class="hidden">
+        <p class="account-lead" data-i18n="accountRecoveryLead">Choose a new password (at least 8 characters) to secure your account.</p>
+        <form id="accountRecoveryForm" class="account-form" novalidate>
+          <div class="account-field">
+            <label for="accountNewPasswordInput" data-i18n="accountLabelNewPassword">New Password</label>
+            <input
+              id="accountNewPasswordInput"
+              type="password"
+              required
+              minlength="8"
+              autocomplete="new-password"
+              data-i18n-placeholder="accountPasswordPlaceholder"
+              placeholder="At least 8 characters"
+            />
+          </div>
+          <div class="account-field">
+            <label for="accountNewPasswordConfirmInput" data-i18n="accountLabelConfirmPassword">Confirm Password</label>
+            <input
+              id="accountNewPasswordConfirmInput"
+              type="password"
+              required
+              minlength="8"
+              autocomplete="new-password"
+              data-i18n-placeholder="accountConfirmPasswordPlaceholder"
+              placeholder="Repeat your password"
+            />
+          </div>
+          <div id="accountRecoveryMessage" class="account-message hidden" role="status" aria-live="polite"></div>
+          <button type="submit" id="accountRecoverySubmitBtn" class="btn btn-primary account-submit-btn" data-i18n="accountBtnUpdatePassword">Update Password</button>
+        </form>
+      </div>
+
+      <!-- Signed-in: Profile & Cloud Sync -->
+      <div id="accountSignedInView" class="hidden">
+        <div class="account-profile-head">
+          <div id="accountProfileBadge" class="account-profile-badge" aria-hidden="true">RF</div>
+          <div class="account-profile-meta">
+            <div id="accountUserEmail" class="account-profile-email"></div>
+            <div class="account-name-row">
+              <input
+                id="accountProfileNameInput"
+                type="text"
+                maxlength="40"
+                data-i18n-placeholder="accountDisplayNamePlaceholder"
+                placeholder="Summoner name (optional)"
+              />
+              <button type="button" id="accountSaveNameBtn" class="btn btn-secondary btn-xs" data-i18n="accountBtnSaveName">Save</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="account-sync-card">
+          <div class="account-sync-row">
+            <span class="account-sync-label" data-i18n="accountSyncStatusTitle">Cloud Sync</span>
+            <span id="accountSyncPill" class="account-sync-pill is-synced" data-i18n="accountSyncSynced">Synced</span>
+          </div>
+          <div id="accountLastSyncedText" class="account-sync-detail"></div>
+          <div id="accountSyncSummaryText" class="account-sync-detail"></div>
+        </div>
+
+        <div id="accountSignedInMessage" class="account-message hidden" role="status" aria-live="polite"></div>
+
+        <div class="account-signed-in-actions">
+          <button type="button" id="accountSyncNowBtn" class="btn btn-primary btn-sm" data-i18n="accountBtnSyncNow">Sync Now</button>
+          <button type="button" id="accountSignOutBtn" class="btn btn-ghost btn-sm btn-danger-text" data-i18n="accountBtnSignOut">Sign Out</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script type="module" src="./src/ui/app.js"></script>
 </body>
 </html>

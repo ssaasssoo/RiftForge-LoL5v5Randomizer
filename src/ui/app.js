@@ -13,21 +13,40 @@ import {
   rerollTeamChampions,
   rerollTeamRoles,
 } from '../logic/randomizer.js';
+import {
+  fetchCloudSession,
+  fetchProfile,
+  formatAuthError,
+  hasAuthCallbackParams,
+  initAuth,
+  isAvailable as isCloudAvailable,
+  pushCloudSession,
+  requestPasswordReset,
+  signInWithPassword,
+  signOut as signOutAccount,
+  signUpWithPassword,
+  updateDisplayName,
+  updatePassword,
+} from '../services/accountSync.js';
 import { getChampionIconUrl, loadChampionCatalog } from '../services/ddragon.js';
 import {
   activeNamespace,
   applyRestoredNamespaces,
+  buildSnapshot,
   clearAllLeaderboardData,
   clearNamespace,
   createDefaultPlayers,
   downloadBackup,
-  fetchServerLeaderboard,
+  getSyncMeta,
+  isPayloadWithinLimit,
+  isSnapshotEmpty,
   listNamespaces,
   loadPersistedState,
+  mergeSnapshots,
   parseBackupPayload,
   savePersistedState,
-  saveServerLeaderboard,
   setNamespace,
+  setSyncMeta,
 } from '../state/store.js';
 import { createRoleIconElement, UI_ICONS } from './icons.js';
 
@@ -50,11 +69,69 @@ const appState = {
     search: '',
     sortBy: 'wins',
   },
+  account: {
+    available: false,
+    user: null,
+    displayName: '',
+    syncState: 'offline', // 'offline' | 'pending' | 'syncing' | 'synced' | 'error'
+    lastSyncedAt: null,
+    revision: 0,
+    popoverOpen: false,
+    mode: 'signin', // 'signin' | 'signup' | 'reset' | 'recovery' | 'profile'
+  },
 };
 
 const els = {
   brandHomeBtn: document.getElementById('brandHomeBtn'),
   catalogStatusBadge: document.getElementById('catalogStatusBadge'),
+
+  // Account popup
+  accountMenuBtn: document.getElementById('accountMenuBtn'),
+  accountTriggerIcon: document.getElementById('accountTriggerIcon'),
+  accountTriggerInitials: document.getElementById('accountTriggerInitials'),
+  accountSyncDot: document.getElementById('accountSyncDot'),
+  accountBackdrop: document.getElementById('accountBackdrop'),
+  accountPopover: document.getElementById('accountPopover'),
+  accountPopoverTitle: document.getElementById('accountPopoverTitle'),
+  closeAccountPopoverBtn: document.getElementById('closeAccountPopoverBtn'),
+  accountSignedOutView: document.getElementById('accountSignedOutView'),
+  accountTabSignInBtn: document.getElementById('accountTabSignInBtn'),
+  accountTabSignUpBtn: document.getElementById('accountTabSignUpBtn'),
+  accountAuthForm: document.getElementById('accountAuthForm'),
+  accountDisplayNameField: document.getElementById('accountDisplayNameField'),
+  accountSignupNameInput: document.getElementById('accountSignupNameInput'),
+  accountEmailInput: document.getElementById('accountEmailInput'),
+  accountPasswordInput: document.getElementById('accountPasswordInput'),
+  accountTogglePasswordBtn: document.getElementById('accountTogglePasswordBtn'),
+  accountConfirmPasswordField: document.getElementById('accountConfirmPasswordField'),
+  accountConfirmPasswordInput: document.getElementById('accountConfirmPasswordInput'),
+  accountAuthMessage: document.getElementById('accountAuthMessage'),
+  accountSubmitBtn: document.getElementById('accountSubmitBtn'),
+  accountForgotRow: document.getElementById('accountForgotRow'),
+  accountForgotPasswordBtn: document.getElementById('accountForgotPasswordBtn'),
+  accountResetView: document.getElementById('accountResetView'),
+  accountResetForm: document.getElementById('accountResetForm'),
+  accountResetEmailInput: document.getElementById('accountResetEmailInput'),
+  accountResetMessage: document.getElementById('accountResetMessage'),
+  accountResetSubmitBtn: document.getElementById('accountResetSubmitBtn'),
+  accountBackToSignInBtn: document.getElementById('accountBackToSignInBtn'),
+  accountRecoveryView: document.getElementById('accountRecoveryView'),
+  accountRecoveryForm: document.getElementById('accountRecoveryForm'),
+  accountNewPasswordInput: document.getElementById('accountNewPasswordInput'),
+  accountNewPasswordConfirmInput: document.getElementById('accountNewPasswordConfirmInput'),
+  accountRecoveryMessage: document.getElementById('accountRecoveryMessage'),
+  accountRecoverySubmitBtn: document.getElementById('accountRecoverySubmitBtn'),
+  accountSignedInView: document.getElementById('accountSignedInView'),
+  accountProfileBadge: document.getElementById('accountProfileBadge'),
+  accountUserEmail: document.getElementById('accountUserEmail'),
+  accountProfileNameInput: document.getElementById('accountProfileNameInput'),
+  accountSaveNameBtn: document.getElementById('accountSaveNameBtn'),
+  accountSyncPill: document.getElementById('accountSyncPill'),
+  accountLastSyncedText: document.getElementById('accountLastSyncedText'),
+  accountSyncSummaryText: document.getElementById('accountSyncSummaryText'),
+  accountSignedInMessage: document.getElementById('accountSignedInMessage'),
+  accountSyncNowBtn: document.getElementById('accountSyncNowBtn'),
+  accountSignOutBtn: document.getElementById('accountSignOutBtn'),
 
   // Setup page
   rosterTitle: document.getElementById('rosterTitle'),
@@ -221,9 +298,10 @@ function setLanguage(lang) {
   renderLeaderboardPage();
   renderHistoryPage();
   renderBackupPage();
+  renderAccountUI();
 }
 // Re-reads all state for that namespace and re-renders every page view.
-function reloadFromNamespace(namespace, allNamespaces) {
+function reloadFromNamespace(namespace, allNamespaces, { skipCloudSync = false } = {}) {
   const catalogIds = appState.catalog.map((c) => c.id);
   Object.assign(appState, loadPersistedState(catalogIds, namespace));
   // Merge any other lobbies the backup introduced into the namespace list so
@@ -231,7 +309,11 @@ function reloadFromNamespace(namespace, allNamespaces) {
   appState.allNamespaces = allNamespaces && allNamespaces.length
     ? allNamespaces
     : listNamespaces();
-  persist();
+  if (skipCloudSync) {
+    savePersistedState(appState);
+  } else {
+    persist();
+  }
   applyStaticTranslations();
   renderCatalogStatus();
   renderPlayerRows();
@@ -243,12 +325,371 @@ function reloadFromNamespace(namespace, allNamespaces) {
   renderLeaderboardPage();
   renderHistoryPage();
   renderBackupPage();
+  updateNavBadges();
+  renderAccountUI();
 }
 
-function persist(syncLeaderboard = false) {
+let cloudPushTimer = null;
+let cloudPushInFlight = false;
+let cloudPushQueued = false;
+let cloudLastPullCheckMs = 0;
+
+function getDisplayInitials(name, email) {
+  const source = String(name || '').trim() || String(email || '').split('@')[0] || 'RF';
+  const parts = source.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
+
+function setAccountMessage(el, text, type = 'info') {
+  if (!el) return;
+  if (!text) {
+    el.textContent = '';
+    el.className = 'account-message hidden';
+    return;
+  }
+  el.textContent = text;
+  el.className = `account-message is-${type}`;
+}
+
+function clearAllAccountMessages() {
+  setAccountMessage(els.accountAuthMessage, '');
+  setAccountMessage(els.accountResetMessage, '');
+  setAccountMessage(els.accountRecoveryMessage, '');
+  setAccountMessage(els.accountSignedInMessage, '');
+}
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '').trim());
+}
+
+function renderAccountUI() {
+  const { user, displayName, syncState, lastSyncedAt, popoverOpen, mode, available } = appState.account;
+  const isSignedIn = Boolean(user);
+
+  if (els.accountMenuBtn) {
+    els.accountMenuBtn.classList.toggle('is-open', popoverOpen);
+    els.accountMenuBtn.classList.toggle('is-signed-in', isSignedIn);
+    els.accountMenuBtn.setAttribute('aria-expanded', String(popoverOpen));
+    els.accountMenuBtn.setAttribute('aria-label', tr('accountBtnTitle'));
+    els.accountMenuBtn.title = isSignedIn
+      ? `${displayName || user.email} · ${tr('accountBtnTitle')}`
+      : tr('accountBtnTitle');
+  }
+
+  if (els.closeAccountPopoverBtn) {
+    els.closeAccountPopoverBtn.setAttribute('aria-label', tr('accountCloseAria'));
+  }
+
+  if (els.accountTriggerIcon && els.accountTriggerInitials && els.accountSyncDot) {
+    els.accountTriggerIcon.classList.toggle('hidden', isSignedIn);
+    els.accountTriggerInitials.classList.toggle('hidden', !isSignedIn);
+    els.accountSyncDot.classList.toggle('hidden', !isSignedIn);
+    if (isSignedIn) {
+      els.accountTriggerInitials.textContent = getDisplayInitials(displayName, user.email);
+      els.accountSyncDot.className = `account-sync-dot is-${syncState}`;
+    }
+  }
+
+  if (els.accountTogglePasswordBtn && els.accountPasswordInput) {
+    const isHidden = els.accountPasswordInput.type === 'password';
+    els.accountTogglePasswordBtn.setAttribute(
+      'aria-label',
+      tr(isHidden ? 'accountShowPassword' : 'accountHidePassword')
+    );
+  }
+
+  const effectiveMode =
+    mode === 'recovery' ? 'recovery' : isSignedIn ? 'profile' : mode === 'profile' ? 'signin' : mode;
+
+  if (els.accountPopoverTitle) {
+    const titleKey =
+      effectiveMode === 'signup'
+        ? 'accountPopupSignUpTitle'
+        : effectiveMode === 'reset'
+          ? 'accountPopupResetTitle'
+          : effectiveMode === 'recovery'
+            ? 'accountPopupRecoveryTitle'
+            : effectiveMode === 'profile'
+              ? 'accountPopupSignedInTitle'
+              : 'accountPopupSignInTitle';
+    els.accountPopoverTitle.textContent = tr(titleKey);
+  }
+
+  if (els.accountSignedOutView) {
+    els.accountSignedOutView.classList.toggle('hidden', !(effectiveMode === 'signin' || effectiveMode === 'signup'));
+  }
+  if (els.accountResetView) {
+    els.accountResetView.classList.toggle('hidden', effectiveMode !== 'reset');
+  }
+  if (els.accountRecoveryView) {
+    els.accountRecoveryView.classList.toggle('hidden', effectiveMode !== 'recovery');
+  }
+  if (els.accountSignedInView) {
+    els.accountSignedInView.classList.toggle('hidden', effectiveMode !== 'profile');
+  }
+
+  const isSignUp = effectiveMode === 'signup';
+  if (els.accountTabSignInBtn) {
+    els.accountTabSignInBtn.classList.toggle('active', !isSignUp);
+    els.accountTabSignInBtn.setAttribute('aria-selected', String(!isSignUp));
+  }
+  if (els.accountTabSignUpBtn) {
+    els.accountTabSignUpBtn.classList.toggle('active', isSignUp);
+    els.accountTabSignUpBtn.setAttribute('aria-selected', String(isSignUp));
+  }
+  if (els.accountDisplayNameField) {
+    els.accountDisplayNameField.classList.toggle('hidden', !isSignUp);
+  }
+  if (els.accountConfirmPasswordField) {
+    els.accountConfirmPasswordField.classList.toggle('hidden', !isSignUp);
+  }
+  if (els.accountForgotRow) {
+    els.accountForgotRow.classList.toggle('hidden', isSignUp);
+  }
+  if (els.accountPasswordInput) {
+    els.accountPasswordInput.autocomplete = isSignUp ? 'new-password' : 'current-password';
+  }
+  if (els.accountSubmitBtn) {
+    els.accountSubmitBtn.textContent = tr(isSignUp ? 'accountBtnSignUp' : 'accountBtnSignIn');
+  }
+
+  if (!available && !isSignedIn && (effectiveMode === 'signin' || effectiveMode === 'signup')) {
+    setAccountMessage(els.accountAuthMessage, tr('accountOfflineHint'), 'info');
+  }
+
+  if (isSignedIn && effectiveMode === 'profile') {
+    const initials = getDisplayInitials(displayName, user.email);
+    if (els.accountProfileBadge) els.accountProfileBadge.textContent = initials;
+    if (els.accountUserEmail) els.accountUserEmail.textContent = user.email || '';
+    if (els.accountProfileNameInput && document.activeElement !== els.accountProfileNameInput) {
+      els.accountProfileNameInput.value = displayName || '';
+    }
+    if (els.accountSyncPill) {
+      const labelMap = {
+        synced: 'accountSyncSynced',
+        syncing: 'accountSyncSyncing',
+        pending: 'accountSyncPending',
+        offline: 'accountSyncOffline',
+        error: 'accountSyncError',
+      };
+      els.accountSyncPill.className = `account-sync-pill is-${syncState}`;
+      els.accountSyncPill.textContent = tr(labelMap[syncState] || 'accountSyncOffline');
+    }
+    if (els.accountLastSyncedText) {
+      els.accountLastSyncedText.textContent = lastSyncedAt
+        ? tr('accountLastSyncedAt', { time: new Date(lastSyncedAt).toLocaleString() })
+        : tr('accountLastSyncedNever');
+    }
+    if (els.accountSyncSummaryText) {
+      els.accountSyncSummaryText.textContent = tr('accountSyncSummary', {
+        lobbies: listNamespaces().length,
+        matches: appState.recordedMatches.length,
+      });
+    }
+  }
+}
+
+function setAccountPopoverOpen(open, nextMode) {
+  appState.account.popoverOpen = Boolean(open);
+  if (nextMode) {
+    appState.account.mode = nextMode;
+  } else if (open) {
+    if (appState.account.mode !== 'recovery') {
+      appState.account.mode = appState.account.user ? 'profile' : 'signin';
+    }
+  }
+
+  if (els.accountBackdrop) {
+    els.accountBackdrop.classList.toggle('hidden', !appState.account.popoverOpen);
+  }
+  if (els.accountPopover) {
+    els.accountPopover.classList.toggle('hidden', !appState.account.popoverOpen);
+  }
+
+  renderAccountUI();
+
+  if (appState.account.popoverOpen) {
+    setTimeout(() => {
+      if (appState.account.mode === 'signin' || appState.account.mode === 'signup') {
+        els.accountEmailInput?.focus();
+      } else if (appState.account.mode === 'reset') {
+        els.accountResetEmailInput?.focus();
+      } else if (appState.account.mode === 'recovery') {
+        els.accountNewPasswordInput?.focus();
+      }
+    }, 30);
+  }
+}
+
+function scheduleCloudPush(delayMs = 1200) {
+  if (!appState.account.user || !appState.account.available) return;
+  setSyncMeta({ userId: appState.account.user.id, dirty: true });
+  appState.account.syncState = 'pending';
+  renderAccountUI();
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = setTimeout(() => {
+    cloudPushTimer = null;
+    pushCurrentStateToCloud({ quiet: true });
+  }, delayMs);
+}
+
+async function pushCurrentStateToCloud({ quiet = false } = {}) {
+  const user = appState.account.user;
+  if (!user || !appState.account.available) return false;
+  if (cloudPushInFlight) {
+    cloudPushQueued = true;
+    return false;
+  }
+
+  clearTimeout(cloudPushTimer);
+  cloudPushTimer = null;
+
+  const snapshot = buildSnapshot(appState, activeNamespace());
+  if (!isPayloadWithinLimit(snapshot)) {
+    appState.account.syncState = 'error';
+    renderAccountUI();
+    if (!quiet) showToast(tr('toastSyncTooLarge'));
+    return false;
+  }
+
+  cloudPushInFlight = true;
+  appState.account.syncState = 'syncing';
+  renderAccountUI();
+
+  try {
+    const res = await pushCloudSession(user.id, snapshot);
+    appState.account.syncState = 'synced';
+    appState.account.revision = res?.revision || appState.account.revision;
+    appState.account.lastSyncedAt = res?.updated_at || new Date().toISOString();
+    setSyncMeta({
+      userId: user.id,
+      revision: appState.account.revision,
+      updatedAt: appState.account.lastSyncedAt,
+      dirty: false,
+    });
+    renderAccountUI();
+    if (!quiet) showToast(tr('toastSyncedNow'));
+    return true;
+  } catch (err) {
+    appState.account.syncState = navigator.onLine === false ? 'offline' : 'error';
+    setSyncMeta({ userId: user.id, dirty: true });
+    renderAccountUI();
+    if (els.accountSignedInView && !els.accountSignedInView.classList.contains('hidden')) {
+      setAccountMessage(els.accountSignedInMessage, formatAuthError(err, appState.language), 'error');
+    }
+    if (!quiet) showToast(tr('toastSyncFailed'));
+    return false;
+  } finally {
+    cloudPushInFlight = false;
+    if (cloudPushQueued && appState.account.user) {
+      cloudPushQueued = false;
+      pushCurrentStateToCloud({ quiet: true });
+    }
+  }
+}
+
+async function hydrateFromCloud({ isInitialSignIn = false, quiet = true } = {}) {
+  const user = appState.account.user;
+  if (!user || !appState.account.available) return;
+
+  appState.account.syncState = 'syncing';
+  renderAccountUI();
+
+  try {
+    const [profile, cloudRow] = await Promise.all([
+      fetchProfile(user.id).catch(() => null),
+      fetchCloudSession(user.id),
+    ]);
+
+    if (profile && typeof profile.display_name === 'string') {
+      appState.account.displayName = profile.display_name;
+    } else if (!appState.account.displayName) {
+      appState.account.displayName =
+        user.user_metadata?.display_name || String(user.email || '').split('@')[0] || '';
+    }
+
+    const localSnapshot = buildSnapshot(appState, activeNamespace());
+    const cloudSnapshot = cloudRow?.payload || null;
+    const meta = getSyncMeta();
+    const sameAccountLocal = meta.userId === user.id;
+
+    if (!cloudSnapshot || isSnapshotEmpty(cloudSnapshot)) {
+      if (!isSnapshotEmpty(localSnapshot)) {
+        await pushCurrentStateToCloud({ quiet: true });
+      } else {
+        appState.account.syncState = 'synced';
+        appState.account.revision = cloudRow?.revision || 0;
+        appState.account.lastSyncedAt = cloudRow?.updated_at || null;
+        setSyncMeta({ userId: user.id, revision: appState.account.revision, updatedAt: appState.account.lastSyncedAt, dirty: false });
+      }
+      renderAccountUI();
+      return;
+    }
+
+    // If this browser already holds unsynced local edits for this account,
+    // prefer local scalar fields while still unioning matches/history/presets.
+    const preferCloud = !(sameAccountLocal && meta.dirty);
+    const merged = mergeSnapshots(localSnapshot, cloudSnapshot, { preferCloud });
+    const restoredNs = applyRestoredNamespaces(merged);
+    setNamespace(merged.activeNamespace);
+    reloadFromNamespace(merged.activeNamespace, restoredNs, { skipCloudSync: true });
+
+    appState.account.revision = cloudRow.revision || 0;
+    appState.account.lastSyncedAt = cloudRow.updated_at || new Date().toISOString();
+
+    const cloudStr = JSON.stringify(cloudSnapshot.namespaces || {});
+    const mergedStr = JSON.stringify(merged.namespaces || {});
+    const needsPushBack = (sameAccountLocal && meta.dirty) || (!isSnapshotEmpty(localSnapshot) && cloudStr !== mergedStr);
+
+    if (needsPushBack) {
+      await pushCurrentStateToCloud({ quiet: true });
+    } else {
+      appState.account.syncState = 'synced';
+      setSyncMeta({
+        userId: user.id,
+        revision: appState.account.revision,
+        updatedAt: appState.account.lastSyncedAt,
+        dirty: false,
+      });
+      if (!quiet && !isInitialSignIn) {
+        showToast(tr('toastSyncPulled'));
+      }
+    }
+    renderAccountUI();
+  } catch (err) {
+    appState.account.syncState = navigator.onLine === false ? 'offline' : 'error';
+    renderAccountUI();
+    if (!quiet) {
+      setAccountMessage(els.accountSignedInMessage, formatAuthError(err, appState.language), 'error');
+    }
+  }
+}
+
+async function checkCloudUpdatesIfStale() {
+  const user = appState.account.user;
+  if (!user || !appState.account.available || cloudPushInFlight || cloudPushTimer) return;
+  const now = Date.now();
+  if (now - cloudLastPullCheckMs < 15000) return;
+  cloudLastPullCheckMs = now;
+
+  try {
+    const cloudRow = await fetchCloudSession(user.id);
+    if (!cloudRow) return;
+    if (cloudRow.revision > (appState.account.revision || 0)) {
+      await hydrateFromCloud({ isInitialSignIn: false, quiet: false });
+    }
+  } catch {
+    // Silent background check failure
+  }
+}
+
+function persist() {
   savePersistedState(appState);
-  if (syncLeaderboard) {
-    saveServerLeaderboard(appState.recordedMatches);
+  if (appState.account.user && appState.account.available) {
+    scheduleCloudPush(1200);
   }
 }
 
@@ -299,11 +740,10 @@ function navigateTo(pageName) {
 // Restore everything: keep the champion catalog untouched but wipe
 // players, settings, custom pool, presets, match history, and recorded
 // matches. Leaves the user on a clean blank state.
-function handleResetAll() {
+async function handleResetAll() {
   // Wipe leaderboard data (recordedMatches + matchHistory) from EVERY stored
   // namespace so no lobby retains stale win/loss records.
   clearAllLeaderboardData();
-  saveServerLeaderboard([]);
 
   const defaults = {
     players: createDefaultPlayers(),
@@ -322,7 +762,12 @@ function handleResetAll() {
     recordedMatches: [],
   };
   Object.assign(appState, defaults);
-  persist(true);
+  savePersistedState(appState);
+
+  if (appState.account.user && appState.account.available) {
+    await pushCurrentStateToCloud({ quiet: true });
+  }
+
   showToast(tr('toastResetAll'));
   // Brief pause so the toast is visible, then hard-refresh to a clean state.
   setTimeout(() => {
@@ -1413,7 +1858,10 @@ function wireEvents() {
       const restored = parseBackupPayload(text);
       const restoredNs = applyRestoredNamespaces(restored);
       setNamespace(restored.activeNamespace);
-      reloadFromNamespace(restored.activeNamespace, restoredNs);
+      reloadFromNamespace(restored.activeNamespace, restoredNs, { skipCloudSync: true });
+      if (appState.account.user && appState.account.available) {
+        await pushCurrentStateToCloud({ quiet: true });
+      }
       showToast(tr('toastRestored', { count: restoredNs.length }));
     } catch (err) {
       showToast(tr('toastRestoreInvalid'));
@@ -1756,6 +2204,279 @@ function wireEvents() {
     updateNavBadges();
     renderHistoryPage();
   });
+
+  wireAccountEvents();
+}
+
+function wireAccountEvents() {
+  if (els.accountMenuBtn) {
+    els.accountMenuBtn.addEventListener('click', () => {
+      if (appState.account.popoverOpen) {
+        setAccountPopoverOpen(false);
+      } else {
+        clearAllAccountMessages();
+        setAccountPopoverOpen(true);
+      }
+    });
+  }
+
+  if (els.closeAccountPopoverBtn) {
+    els.closeAccountPopoverBtn.addEventListener('click', () => setAccountPopoverOpen(false));
+  }
+
+  if (els.accountBackdrop) {
+    els.accountBackdrop.addEventListener('click', () => setAccountPopoverOpen(false));
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && appState.account.popoverOpen) {
+      setAccountPopoverOpen(false);
+    }
+  });
+
+  document.querySelectorAll('[data-auth-mode]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      clearAllAccountMessages();
+      appState.account.mode = tab.dataset.authMode === 'signup' ? 'signup' : 'signin';
+      renderAccountUI();
+    });
+  });
+
+  if (els.accountTogglePasswordBtn && els.accountPasswordInput) {
+    els.accountTogglePasswordBtn.addEventListener('click', () => {
+      els.accountPasswordInput.type =
+        els.accountPasswordInput.type === 'password' ? 'text' : 'password';
+      renderAccountUI();
+    });
+  }
+
+  if (els.accountForgotPasswordBtn) {
+    els.accountForgotPasswordBtn.addEventListener('click', () => {
+      clearAllAccountMessages();
+      if (els.accountResetEmailInput && els.accountEmailInput?.value) {
+        els.accountResetEmailInput.value = els.accountEmailInput.value.trim();
+      }
+      appState.account.mode = 'reset';
+      renderAccountUI();
+      els.accountResetEmailInput?.focus();
+    });
+  }
+
+  if (els.accountBackToSignInBtn) {
+    els.accountBackToSignInBtn.addEventListener('click', () => {
+      clearAllAccountMessages();
+      appState.account.mode = 'signin';
+      renderAccountUI();
+      els.accountEmailInput?.focus();
+    });
+  }
+
+  if (els.accountAuthForm) {
+    els.accountAuthForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAllAccountMessages();
+
+      const isSignUp = appState.account.mode === 'signup';
+      const email = String(els.accountEmailInput?.value || '').trim().toLowerCase();
+      const password = String(els.accountPasswordInput?.value || '');
+      const confirmPassword = String(els.accountConfirmPasswordInput?.value || '');
+      const displayName = String(els.accountSignupNameInput?.value || '').trim().slice(0, 40);
+
+      if (!isValidEmail(email)) {
+        setAccountMessage(els.accountAuthMessage, tr('accountInvalidEmail'), 'error');
+        return;
+      }
+      if (password.length < 8) {
+        setAccountMessage(els.accountAuthMessage, tr('accountPasswordTooShort'), 'error');
+        return;
+      }
+      if (isSignUp && password !== confirmPassword) {
+        setAccountMessage(els.accountAuthMessage, tr('accountPasswordMismatch'), 'error');
+        return;
+      }
+      if (!isCloudAvailable()) {
+        appState.account.available = false;
+        setAccountMessage(els.accountAuthMessage, tr('accountOfflineHint'), 'error');
+        return;
+      }
+
+      appState.account.available = true;
+      els.accountSubmitBtn.disabled = true;
+      els.accountSubmitBtn.textContent = tr('accountWorking');
+
+      try {
+        if (isSignUp) {
+          const data = await signUpWithPassword(email, password, displayName);
+          if (data?.session?.user) {
+            appState.account.user = data.session.user;
+            appState.account.displayName = displayName || data.session.user.user_metadata?.display_name || '';
+            appState.account.mode = 'profile';
+            els.accountAuthForm.reset();
+            await hydrateFromCloud({ isInitialSignIn: true, quiet: true });
+            showToast(tr('toastSignedIn'));
+          } else {
+            setAccountMessage(els.accountAuthMessage, tr('accountCheckEmailConfirm'), 'success');
+            if (els.accountPasswordInput) els.accountPasswordInput.value = '';
+            if (els.accountConfirmPasswordInput) els.accountConfirmPasswordInput.value = '';
+          }
+        } else {
+          const data = await signInWithPassword(email, password);
+          if (data?.session?.user) {
+            appState.account.user = data.session.user;
+            appState.account.mode = 'profile';
+            els.accountAuthForm.reset();
+            await hydrateFromCloud({ isInitialSignIn: true, quiet: true });
+            showToast(tr('toastSignedIn'));
+          }
+        }
+      } catch (err) {
+        setAccountMessage(els.accountAuthMessage, formatAuthError(err, appState.language), 'error');
+      } finally {
+        els.accountSubmitBtn.disabled = false;
+        renderAccountUI();
+      }
+    });
+  }
+
+  if (els.accountResetForm) {
+    els.accountResetForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAllAccountMessages();
+      const email = String(els.accountResetEmailInput?.value || '').trim().toLowerCase();
+      if (!isValidEmail(email)) {
+        setAccountMessage(els.accountResetMessage, tr('accountInvalidEmail'), 'error');
+        return;
+      }
+      if (!isCloudAvailable()) {
+        setAccountMessage(els.accountResetMessage, tr('accountOfflineHint'), 'error');
+        return;
+      }
+
+      els.accountResetSubmitBtn.disabled = true;
+      els.accountResetSubmitBtn.textContent = tr('accountWorking');
+      try {
+        await requestPasswordReset(email);
+      } catch {
+        // Keep message generic to avoid account enumeration
+      } finally {
+        els.accountResetSubmitBtn.disabled = false;
+        els.accountResetSubmitBtn.textContent = tr('accountBtnSendReset');
+        setAccountMessage(els.accountResetMessage, tr('accountResetSent'), 'success');
+      }
+    });
+  }
+
+  if (els.accountRecoveryForm) {
+    els.accountRecoveryForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      clearAllAccountMessages();
+      const newPwd = String(els.accountNewPasswordInput?.value || '');
+      const confirmPwd = String(els.accountNewPasswordConfirmInput?.value || '');
+
+      if (newPwd.length < 8) {
+        setAccountMessage(els.accountRecoveryMessage, tr('accountPasswordTooShort'), 'error');
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        setAccountMessage(els.accountRecoveryMessage, tr('accountPasswordMismatch'), 'error');
+        return;
+      }
+
+      els.accountRecoverySubmitBtn.disabled = true;
+      els.accountRecoverySubmitBtn.textContent = tr('accountWorking');
+      try {
+        await updatePassword(newPwd);
+        els.accountRecoveryForm.reset();
+        appState.account.mode = appState.account.user ? 'profile' : 'signin';
+        setAccountMessage(
+          appState.account.user ? els.accountSignedInMessage : els.accountAuthMessage,
+          tr('accountPasswordUpdated'),
+          'success'
+        );
+        showToast(tr('toastPasswordUpdated'));
+      } catch (err) {
+        setAccountMessage(els.accountRecoveryMessage, formatAuthError(err, appState.language), 'error');
+      } finally {
+        els.accountRecoverySubmitBtn.disabled = false;
+        els.accountRecoverySubmitBtn.textContent = tr('accountBtnUpdatePassword');
+        renderAccountUI();
+      }
+    });
+  }
+
+  if (els.accountSaveNameBtn && els.accountProfileNameInput) {
+    els.accountSaveNameBtn.addEventListener('click', async () => {
+      if (!appState.account.user) return;
+      clearAllAccountMessages();
+      const nextName = String(els.accountProfileNameInput.value || '').trim().slice(0, 40);
+      els.accountSaveNameBtn.disabled = true;
+      try {
+        const updated = await updateDisplayName(appState.account.user.id, nextName);
+        appState.account.displayName = updated?.display_name ?? nextName;
+        setAccountMessage(els.accountSignedInMessage, tr('accountProfileSaved'), 'success');
+        renderAccountUI();
+      } catch (err) {
+        setAccountMessage(els.accountSignedInMessage, formatAuthError(err, appState.language), 'error');
+      } finally {
+        els.accountSaveNameBtn.disabled = false;
+      }
+    });
+  }
+
+  if (els.accountSyncNowBtn) {
+    els.accountSyncNowBtn.addEventListener('click', async () => {
+      clearAllAccountMessages();
+      if (!appState.account.user) return;
+      els.accountSyncNowBtn.disabled = true;
+      try {
+        const ok = await pushCurrentStateToCloud({ quiet: false });
+        if (ok) {
+          await hydrateFromCloud({ isInitialSignIn: false, quiet: true });
+        }
+      } finally {
+        els.accountSyncNowBtn.disabled = false;
+      }
+    });
+  }
+
+  if (els.accountSignOutBtn) {
+    els.accountSignOutBtn.addEventListener('click', async () => {
+      clearAllAccountMessages();
+      els.accountSignOutBtn.disabled = true;
+      try {
+        if (cloudPushTimer) {
+          await pushCurrentStateToCloud({ quiet: true });
+        }
+        await signOutAccount();
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = null;
+        appState.account.user = null;
+        appState.account.displayName = '';
+        appState.account.syncState = 'offline';
+        appState.account.revision = 0;
+        appState.account.lastSyncedAt = null;
+        appState.account.mode = 'signin';
+        setSyncMeta({ userId: null, revision: 0, updatedAt: null, dirty: false });
+        showToast(tr('toastSignedOut'));
+      } catch (err) {
+        setAccountMessage(els.accountSignedInMessage, formatAuthError(err, appState.language), 'error');
+      } finally {
+        els.accountSignOutBtn.disabled = false;
+        renderAccountUI();
+      }
+    });
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!appState.account.user || !appState.account.available) return;
+    if (document.visibilityState === 'hidden') {
+      if (cloudPushTimer) {
+        pushCurrentStateToCloud({ quiet: true });
+      }
+    } else if (document.visibilityState === 'visible') {
+      checkCloudUpdatesIfStale();
+    }
+  });
 }
 
 async function init() {
@@ -1764,25 +2485,57 @@ async function init() {
   renderPlayerRows();
   renderSettingsUI();
   renderMatchLobby();
+  renderAccountUI();
   wireEvents();
 
-  const initialPage = window.location.hash.replace(/^#\//, '');
-  navigateTo(PAGES.includes(initialPage) ? initialPage : 'setup');
+  const authCallbackPending = hasAuthCallbackParams();
+  if (!authCallbackPending) {
+    const initialPage = window.location.hash.replace(/^#\//, '');
+    navigateTo(PAGES.includes(initialPage) ? initialPage : 'setup');
+  }
 
-  // Sync leaderboard from server if running via `npm start`
-  const serverMatches = await fetchServerLeaderboard();
-  if (serverMatches && serverMatches.length > 0) {
-    const mergedById = new Map();
-    for (const m of [...serverMatches, ...appState.recordedMatches]) {
-      mergedById.set(m.id, m);
+  // Initialize Supabase auth (gracefully stays offline if SDK/network unavailable)
+  try {
+    const authInit = await initAuth({
+      onAuthChange: (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          appState.account.user = session?.user || appState.account.user;
+          setAccountPopoverOpen(true, 'recovery');
+          return;
+        }
+        if (event === 'SIGNED_OUT') {
+          appState.account.user = null;
+          appState.account.displayName = '';
+          appState.account.syncState = 'offline';
+          appState.account.mode = 'signin';
+          renderAccountUI();
+        }
+      },
+    });
+    appState.account.available = authInit.available;
+    if (authInit.recovery) {
+      appState.account.user = authInit.session?.user || null;
+      setAccountPopoverOpen(true, 'recovery');
+    } else if (authInit.session?.user) {
+      appState.account.user = authInit.session.user;
+      appState.account.mode = 'profile';
+      const meta = getSyncMeta();
+      if (meta.userId === authInit.session.user.id) {
+        appState.account.revision = meta.revision;
+        appState.account.lastSyncedAt = meta.updatedAt;
+      }
+      renderAccountUI();
+      hydrateFromCloud({ isInitialSignIn: true, quiet: true });
+    } else {
+      renderAccountUI();
     }
-    appState.recordedMatches = Array.from(mergedById.values()).sort(
-      (a, b) => new Date(b.recordedAt).getTime() - new Date(a.recordedAt).getTime()
-    );
-    persist(false);
-    updateNavBadges();
-    if (appState.activePage === 'leaderboard') renderLeaderboardPage();
-    if (appState.activePage === 'lobby') renderMatchLobby();
+  } catch {
+    appState.account.available = false;
+    renderAccountUI();
+  } finally {
+    if (authCallbackPending) {
+      navigateTo('setup');
+    }
   }
 
   const loaded = await loadChampionCatalog();

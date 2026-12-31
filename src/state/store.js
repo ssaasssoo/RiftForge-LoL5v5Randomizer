@@ -1,16 +1,21 @@
-// Namespace-aware localStorage strategy.
+// Namespace-aware localStorage strategy + cross-device cloud sync helpers.
 //
 // The whole app state (players, settings, leaderboard, history) is stored under
 // a key derived from the active namespace. Switching namespaces switches the
 // "lobby" — each lobby keeps its own leaderboard and match history, all fully
-// offline in the browser.
+// offline in the browser, and optionally synced to Supabase when signed in.
 const NS_KEY = 'lol5v5_active_namespace_v1';
+const CLOUD_META_KEY = 'lol5v5_cloud_meta_v1';
 const DEFAULT_NS = 'default';
+const RESERVED_NS_KEYS = new Set(['__proto__', 'constructor', 'prototype', 'active_namespace', 'cloud_meta']);
 
-function sanitizeNamespace(raw) {
+export const MAX_SYNC_PAYLOAD_BYTES = 480 * 1024;
+
+export function sanitizeNamespace(raw) {
   if (typeof raw !== 'string') return DEFAULT_NS;
-  const clean = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '');
-  return clean || DEFAULT_NS;
+  const clean = raw.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, '').slice(0, 64);
+  if (!clean || RESERVED_NS_KEYS.has(clean)) return DEFAULT_NS;
+  return clean;
 }
 
 export function activeNamespace() {
@@ -38,9 +43,15 @@ export function listNamespaces() {
   try {
     for (let i = 0; i < localStorage.length; i += 1) {
       const key = localStorage.key(i);
-      if (key && key.startsWith('lol5v5_') && key.endsWith('_v1')) {
+      if (
+        key &&
+        key !== NS_KEY &&
+        key !== CLOUD_META_KEY &&
+        key.startsWith('lol5v5_') &&
+        key.endsWith('_v1')
+      ) {
         const ns = key.slice('lol5v5_'.length, -'_v1'.length);
-        if (ns) out.add(sanitizeNamespace(ns));
+        if (ns && !RESERVED_NS_KEYS.has(ns)) out.add(sanitizeNamespace(ns));
       }
     }
   } catch {
@@ -51,6 +62,35 @@ export function listNamespaces() {
 
 function stateKey(ns) {
   return `lol5v5_${sanitizeNamespace(ns) || DEFAULT_NS}_v1`;
+}
+
+export function getSyncMeta() {
+  try {
+    const raw = localStorage.getItem(CLOUD_META_KEY);
+    if (!raw) return { userId: null, revision: 0, updatedAt: null, dirty: false };
+    const parsed = JSON.parse(raw);
+    return {
+      userId: typeof parsed?.userId === 'string' ? parsed.userId : null,
+      revision: Number.isFinite(parsed?.revision) ? parsed.revision : 0,
+      updatedAt: typeof parsed?.updatedAt === 'string' ? parsed.updatedAt : null,
+      dirty: Boolean(parsed?.dirty),
+    };
+  } catch {
+    return { userId: null, revision: 0, updatedAt: null, dirty: false };
+  }
+}
+
+export function setSyncMeta(partial = {}) {
+  const next = {
+    ...getSyncMeta(),
+    ...partial,
+  };
+  try {
+    localStorage.setItem(CLOUD_META_KEY, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
 }
 
 export function createDefaultPlayers() {
@@ -162,26 +202,27 @@ export function savePersistedState(state, namespace = activeNamespace()) {
   }
 }
 
-// Serializes a full session for download / restore. Includes the active
-// namespace plus every other lobby stored in this browser, so a backup file
-// is self-contained and portable between machines.
+// Serializes a full session for download / restore / cloud sync. Includes the
+// active namespace plus every other lobby stored in this browser, so a snapshot
+// is self-contained and portable between devices.
 export function buildSnapshot(state, namespace = activeNamespace()) {
   const active = sanitizeNamespace(namespace) || DEFAULT_NS;
-  const namespaces = {};
+  const namespaces = Object.create(null);
   for (const ns of new Set([...listNamespaces(), active])) {
+    const cleanNs = sanitizeNamespace(ns);
     // The active state passed by the UI may include edits that have not yet
     // reached localStorage. Use it as the source of truth for that lobby.
-    const stored = ns === active ? state : readRawState(ns);
+    const stored = cleanNs === active ? state : readRawState(cleanNs);
     if (!stored || typeof stored !== 'object') continue;
-    namespaces[ns] = {
-      language: stored.language,
+    namespaces[cleanNs] = {
+      language: stored.language === 'it' ? 'it' : 'en',
       players: stored.players,
       settings: stored.settings,
       customPoolIds: stored.customPoolIds,
       poolPresets: stored.poolPresets,
       currentMatch: stored.currentMatch,
-      matchHistory: stored.matchHistory,
-      recordedMatches: stored.recordedMatches,
+      matchHistory: Array.isArray(stored.matchHistory) ? stored.matchHistory.slice(0, 15) : [],
+      recordedMatches: Array.isArray(stored.recordedMatches) ? stored.recordedMatches : [],
     };
   }
 
@@ -190,7 +231,7 @@ export function buildSnapshot(state, namespace = activeNamespace()) {
     format: 'RiftForge Session Backup',
     exportedAt: new Date().toISOString(),
     activeNamespace: active,
-    namespaces,
+    namespaces: { ...namespaces },
   };
 }
 
@@ -211,6 +252,32 @@ export function downloadBackup(state, namespace = activeNamespace()) {
   return a.download;
 }
 
+function normalizeNamespaceSlice(raw) {
+  const slice = raw && typeof raw === 'object' ? raw : {};
+  return {
+    language: slice.language === 'it' ? 'it' : 'en',
+    players:
+      Array.isArray(slice.players) && slice.players.length === 10
+        ? slice.players.map((p, idx) => ({
+            id: p && typeof p.id === 'string' ? p.id : `p-${idx + 1}`,
+            name: p && typeof p.name === 'string' ? p.name.slice(0, 28) : '',
+            teamLock: p && ['AUTO', 'BLUE', 'RED'].includes(p.teamLock) ? p.teamLock : 'AUTO',
+            lockedRole: p && typeof p.lockedRole === 'string' ? p.lockedRole : null,
+          }))
+        : createDefaultPlayers(),
+    settings: slice.settings && typeof slice.settings === 'object' ? { ...slice.settings } : {},
+    customPoolIds: Array.isArray(slice.customPoolIds) ? slice.customPoolIds.filter((id) => typeof id === 'string') : [],
+    poolPresets: Array.isArray(slice.poolPresets)
+      ? slice.poolPresets
+          .filter((p) => p && typeof p.name === 'string' && Array.isArray(p.ids))
+          .map((p) => ({ name: p.name.slice(0, 60), ids: p.ids.filter((id) => typeof id === 'string') }))
+      : [],
+    currentMatch: slice.currentMatch && typeof slice.currentMatch === 'object' ? slice.currentMatch : null,
+    matchHistory: Array.isArray(slice.matchHistory) ? slice.matchHistory.slice(0, 15) : [],
+    recordedMatches: Array.isArray(slice.recordedMatches) ? slice.recordedMatches : [],
+  };
+}
+
 // Normalizes and validates a restore source (parsed JSON or a File). Throws
 // with a readable message when the payload is not a valid backup.
 export function parseBackupPayload(payload) {
@@ -219,43 +286,33 @@ export function parseBackupPayload(payload) {
     throw new Error('Invalid backup file.');
   }
   const namespaces = obj.namespaces && typeof obj.namespaces === 'object' ? obj.namespaces : {};
-  const names = Object.keys(namespaces);
-  if (names.length === 0) {
+  const rawNames = Object.keys(namespaces);
+  if (rawNames.length === 0) {
     throw new Error('Backup contains no lobby data.');
   }
 
-  const cleanNamespaces = {};
-  for (const key of names) {
-    const raw = namespaces[key] || {};
-    cleanNamespaces[sanitizeNamespace(key)] = {
-      language: raw.language === 'it' ? 'it' : 'en',
-      players:
-        Array.isArray(raw.players) && raw.players.length === 10
-          ? raw.players.map((p, idx) => ({
-              id: p.id || `p-${idx + 1}`,
-              name: typeof p.name === 'string' ? p.name : '',
-              teamLock: ['AUTO', 'BLUE', 'RED'].includes(p.teamLock) ? p.teamLock : 'AUTO',
-              lockedRole: p.lockedRole || null,
-            }))
-          : createDefaultPlayers(),
-      settings: raw.settings && typeof raw.settings === 'object' ? raw.settings : {},
-      customPoolIds: Array.isArray(raw.customPoolIds) ? raw.customPoolIds : [],
-      poolPresets: Array.isArray(raw.poolPresets) ? raw.poolPresets : [],
-      currentMatch: raw.currentMatch || null,
-      matchHistory: Array.isArray(raw.matchHistory) ? raw.matchHistory : [],
-      recordedMatches: Array.isArray(raw.recordedMatches) ? raw.recordedMatches : [],
-    };
+  const cleanMap = Object.create(null);
+  for (const key of rawNames) {
+    if (!Object.hasOwn(namespaces, key)) continue;
+    const cleanKey = sanitizeNamespace(key);
+    cleanMap[cleanKey] = normalizeNamespaceSlice(namespaces[key]);
+  }
+
+  const cleanNames = Object.keys(cleanMap);
+  if (cleanNames.length === 0) {
+    throw new Error('Backup contains no lobby data.');
   }
 
   const active = sanitizeNamespace(obj.activeNamespace);
-  const activeNamespace = cleanNamespaces[active] ? active : names[0];
-  return { namespaces: cleanNamespaces, activeNamespace };
+  const resolvedActive = Object.hasOwn(cleanMap, active) ? active : cleanNames[0];
+  return { namespaces: { ...cleanMap }, activeNamespace: resolvedActive };
 }
 
 export function applyRestoredNamespaces(restored) {
   if (!restored || typeof restored.namespaces !== 'object') return [];
   const nsSet = new Set([DEFAULT_NS, activeNamespace()]);
   for (const key of Object.keys(restored.namespaces)) {
+    if (!Object.hasOwn(restored.namespaces, key)) continue;
     const clean = sanitizeNamespace(key) || DEFAULT_NS;
     const raw = restored.namespaces[key];
     localStorage.setItem(stateKey(clean), JSON.stringify(raw));
@@ -265,6 +322,176 @@ export function applyRestoredNamespaces(restored) {
     setNamespace(restored.activeNamespace);
   }
   return Array.from(nsSet);
+}
+
+function hasNamedPlayers(slice) {
+  return Array.isArray(slice?.players) && slice.players.some((p) => typeof p?.name === 'string' && p.name.trim().length > 0);
+}
+
+export function isSnapshotEmpty(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object' || !snapshot.namespaces || typeof snapshot.namespaces !== 'object') {
+    return true;
+  }
+  const keys = Object.keys(snapshot.namespaces);
+  if (keys.length === 0) return true;
+  for (const key of keys) {
+    if (!Object.hasOwn(snapshot.namespaces, key)) continue;
+    const slice = snapshot.namespaces[key];
+    if (!slice || typeof slice !== 'object') continue;
+    if (hasNamedPlayers(slice)) return false;
+    if (Array.isArray(slice.recordedMatches) && slice.recordedMatches.length > 0) return false;
+    if (Array.isArray(slice.matchHistory) && slice.matchHistory.length > 0) return false;
+    if (Array.isArray(slice.poolPresets) && slice.poolPresets.length > 0) return false;
+    if (slice.currentMatch) return false;
+  }
+  return true;
+}
+
+function mergeByIdSorted(primaryList, secondaryList, dateField, maxItems = Infinity) {
+  const byId = new Map();
+  for (const item of Array.isArray(secondaryList) ? secondaryList : []) {
+    if (item && typeof item === 'object' && item.id) {
+      byId.set(item.id, item);
+    }
+  }
+  for (const item of Array.isArray(primaryList) ? primaryList : []) {
+    if (item && typeof item === 'object' && item.id) {
+      byId.set(item.id, item);
+    }
+  }
+  const sorted = Array.from(byId.values()).sort((a, b) => {
+    const tA = new Date(a?.[dateField] || 0).getTime() || 0;
+    const tB = new Date(b?.[dateField] || 0).getTime() || 0;
+    return tB - tA;
+  });
+  return Number.isFinite(maxItems) ? sorted.slice(0, maxItems) : sorted;
+}
+
+function mergePresets(primaryPresets, secondaryPresets) {
+  const byName = new Map();
+  for (const p of Array.isArray(secondaryPresets) ? secondaryPresets : []) {
+    if (p && typeof p.name === 'string' && Array.isArray(p.ids)) {
+      byName.set(p.name.trim().toLowerCase(), { name: p.name, ids: [...p.ids] });
+    }
+  }
+  for (const p of Array.isArray(primaryPresets) ? primaryPresets : []) {
+    if (p && typeof p.name === 'string' && Array.isArray(p.ids)) {
+      byName.set(p.name.trim().toLowerCase(), { name: p.name, ids: [...p.ids] });
+    }
+  }
+  return Array.from(byName.values());
+}
+
+function mergeNamespaceSlice(localSlice, cloudSlice, preferCloud) {
+  const localNorm = normalizeNamespaceSlice(localSlice);
+  const cloudNorm = normalizeNamespaceSlice(cloudSlice);
+  const primary = preferCloud ? cloudNorm : localNorm;
+  const secondary = preferCloud ? localNorm : cloudNorm;
+
+  const players = hasNamedPlayers(primary)
+    ? primary.players
+    : hasNamedPlayers(secondary)
+      ? secondary.players
+      : primary.players;
+
+  const customPoolIds = primary.customPoolIds.length > 0 ? primary.customPoolIds : secondary.customPoolIds;
+  const currentMatch = primary.currentMatch || secondary.currentMatch || null;
+
+  return {
+    language: primary.language,
+    players,
+    settings: { ...secondary.settings, ...primary.settings },
+    customPoolIds,
+    poolPresets: mergePresets(primary.poolPresets, secondary.poolPresets),
+    currentMatch,
+    matchHistory: mergeByIdSorted(primary.matchHistory, secondary.matchHistory, 'createdAt', 15),
+    recordedMatches: mergeByIdSorted(primary.recordedMatches, secondary.recordedMatches, 'recordedAt'),
+  };
+}
+
+export function mergeSnapshots(localSnapshot, cloudSnapshot, { preferCloud = true } = {}) {
+  const localEmpty = isSnapshotEmpty(localSnapshot);
+  const cloudEmpty = isSnapshotEmpty(cloudSnapshot);
+
+  if (cloudEmpty && !localEmpty) {
+    const parsedLocal = parseBackupPayload(localSnapshot);
+    return {
+      version: 1,
+      format: 'RiftForge Session Backup',
+      exportedAt: new Date().toISOString(),
+      activeNamespace: parsedLocal.activeNamespace,
+      namespaces: parsedLocal.namespaces,
+    };
+  }
+
+  if (localEmpty && !cloudEmpty) {
+    const parsedCloud = parseBackupPayload(cloudSnapshot);
+    return {
+      version: 1,
+      format: 'RiftForge Session Backup',
+      exportedAt: new Date().toISOString(),
+      activeNamespace: parsedCloud.activeNamespace,
+      namespaces: parsedCloud.namespaces,
+    };
+  }
+
+  const localNsObj = localSnapshot?.namespaces && typeof localSnapshot.namespaces === 'object' ? localSnapshot.namespaces : {};
+  const cloudNsObj = cloudSnapshot?.namespaces && typeof cloudSnapshot.namespaces === 'object' ? cloudSnapshot.namespaces : {};
+
+  const allKeys = new Set();
+  for (const k of Object.keys(localNsObj)) {
+    if (Object.hasOwn(localNsObj, k)) allKeys.add(sanitizeNamespace(k));
+  }
+  for (const k of Object.keys(cloudNsObj)) {
+    if (Object.hasOwn(cloudNsObj, k)) allKeys.add(sanitizeNamespace(k));
+  }
+  if (allKeys.size === 0) allKeys.add(DEFAULT_NS);
+
+  const findRaw = (obj, targetCleanKey) => {
+    for (const k of Object.keys(obj)) {
+      if (Object.hasOwn(obj, k) && sanitizeNamespace(k) === targetCleanKey) {
+        return obj[k];
+      }
+    }
+    return null;
+  };
+
+  const mergedNamespaces = Object.create(null);
+  for (const ns of allKeys) {
+    const localRaw = findRaw(localNsObj, ns);
+    const cloudRaw = findRaw(cloudNsObj, ns);
+    if (localRaw && cloudRaw) {
+      mergedNamespaces[ns] = mergeNamespaceSlice(localRaw, cloudRaw, preferCloud);
+    } else if (cloudRaw) {
+      mergedNamespaces[ns] = normalizeNamespaceSlice(cloudRaw);
+    } else if (localRaw) {
+      mergedNamespaces[ns] = normalizeNamespaceSlice(localRaw);
+    }
+  }
+
+  const preferredActive = sanitizeNamespace(
+    preferCloud ? cloudSnapshot?.activeNamespace || localSnapshot?.activeNamespace : localSnapshot?.activeNamespace || cloudSnapshot?.activeNamespace
+  );
+  const finalKeys = Object.keys(mergedNamespaces);
+  const resolvedActive = Object.hasOwn(mergedNamespaces, preferredActive) ? preferredActive : finalKeys[0] || DEFAULT_NS;
+
+  return {
+    version: 1,
+    format: 'RiftForge Session Backup',
+    exportedAt: new Date().toISOString(),
+    activeNamespace: resolvedActive,
+    namespaces: { ...mergedNamespaces },
+  };
+}
+
+export function isPayloadWithinLimit(snapshot) {
+  try {
+    const serialized = JSON.stringify(snapshot);
+    const bytes = new TextEncoder().encode(serialized).length;
+    return bytes <= MAX_SYNC_PAYLOAD_BYTES;
+  } catch {
+    return false;
+  }
 }
 
 // Wipes recordedMatches (leaderboard log) and matchHistory from EVERY
@@ -293,36 +520,5 @@ export function clearNamespace(namespace = activeNamespace()) {
     localStorage.removeItem(stateKey(ns));
   } catch {
     // ignore
-  }
-}
-
-// Server sync (only useful when running via `npm start` / node server.js).
-// On GitHub Pages these fetches fail silently and the app stays fully
-// localStorage-driven.
-export async function fetchServerLeaderboard() {
-  try {
-    const ns = activeNamespace();
-    const res = await fetch(`/api/leaderboard?ns=${encodeURIComponent(ns)}`, {
-      signal: AbortSignal.timeout(2500),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return Array.isArray(data.recordedMatches) ? data.recordedMatches : null;
-  } catch {
-    return null;
-  }
-}
-
-export async function saveServerLeaderboard(recordedMatches) {
-  try {
-    const ns = activeNamespace();
-    await fetch(`/api/leaderboard?ns=${encodeURIComponent(ns)}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recordedMatches }),
-      signal: AbortSignal.timeout(2500),
-    });
-  } catch {
-    // Ignore when running purely from static file or offline
   }
 }

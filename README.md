@@ -31,9 +31,9 @@
 - **Persistent Case-Insensitive Leaderboard**
   - Record **Blue Team Won** or **Red Team Won** directly from the Match Lobby (supports recording multiple games for the same teams without rerolling) or manually on the Leaderboard page.
   - Tracks **Wins**, **Losses**, **Games Played**, and **Winrate %** with case-insensitive player matching (`"Faker"` = `"faker"`).
-  - Persists across sessions in `localStorage` and `data/leaderboard.json` via the built-in Node server.
+  - Persists locally in `localStorage` and syncs across browsers/devices when signed in via the top-right **Account** popup (powered by Supabase Auth + Postgres Row-Level Security).
 - **Multi-Page UI & Sitewide i18n (`EN | IT`)**
-  - Cleanly split across 5 pages (**Setup**, **Match Lobby**, **Champion Pool**, **Leaderboard**, **History**) with an instant **English / Italian** toggle in the top-right header.
+  - Cleanly split across 6 pages (**Setup**, **Match Lobby**, **Champion Pool**, **Leaderboard**, **History**, **Backup & Restore**) with an instant **English / Italian** toggle and compact **Account & Cloud Sync** popup in the top-right header.
 - **Backup & Restore Sessions**
   - Export your full session (players, settings, champion pool, pool presets, leaderboard, match history) to a portable JSON file and restore it on any machine — no format dependency, drop-in ready.
 
@@ -59,7 +59,7 @@ Then open **`http://127.0.0.1:4173`** in your browser.
 npm test
 ```
 
-Runs the built-in `node --test` suite covering team formation, role randomization, champion pool constraints, rerolls, case-insensitive leaderboard calculations, and session backup/restore round-trips.
+Runs the built-in `node --test` suite covering team formation, role randomization, champion pool constraints, rerolls, case-insensitive leaderboard calculations, session backup/restore round-trips, and cloud sync merge/validation logic.
 
 ---
 
@@ -67,25 +67,32 @@ Runs the built-in `node --test` suite covering team formation, role randomizatio
 
 ```text
 ├── assets/
-│   └── banner.svg             # Vector Hextech banner
+│   ├── banner.svg             # Vector Hextech banner
+│   ├── hero-stage.jpg         # Broadcast hero backdrop
+│   ├── arena-versus.jpg       # Match lobby backdrop
+│   └── riftforge-mark.svg     # Brand mark & favicon
 ├── src/
+│   ├── config/supabaseConfig.js # Public Supabase URL & publishable key (RLS-protected)
 │   ├── data/champions.js      # Built-in 173-champion roster & role mappings
 │   ├── i18n/translations.js   # English & Italian sitewide translations
 │   ├── logic/
 │   │   ├── leaderboard.js     # Case-insensitive rankings & match outcome log
 │   │   └── randomizer.js      # 5v5 team, role, and champion assignment engine
-│   ├── services/ddragon.js    # Riot Data Dragon live patch & portrait sync
-│   ├── state/store.js         # localStorage & /api/leaderboard persistence
+│   ├── services/
+│   │   ├── accountSync.js     # Supabase PKCE auth & cross-device session sync
+│   │   └── ddragon.js         # Riot Data Dragon live patch & portrait sync
+│   ├── state/store.js         # localStorage & cloud merge persistence
 │   └── ui/
-│       ├── app.js             # Multi-page UI controller
+│       ├── app.js             # Multi-page UI controller & account popup
 │       └── icons.js           # Official LoL position icons & SVG fallbacks
 ├── tests/
 │   ├── backup.test.js
 │   ├── leaderboard.test.js
-│   └── randomizer.test.js
+│   ├── randomizer.test.js
+│   └── sync.test.js
 ├── index.html
 ├── styles.css
-├── server.js                  # Zero-dependency static + leaderboard API server
+├── server.js                  # Zero-dependency hardened static dev server
 └── package.json
 ```
 

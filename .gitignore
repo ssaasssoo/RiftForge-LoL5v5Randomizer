@@ -2,5 +2,8 @@ backup/
 node_modules/
 data/
 HANDOFF.md
-HANDOFF.md
-HANDOFF.md
+.env
+.env.*
+!.env.example
+.supabase/
+supabase/.temp/
