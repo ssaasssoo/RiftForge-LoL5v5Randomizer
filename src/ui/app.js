@@ -53,6 +53,7 @@ const appState = {
 };
 
 const els = {
+  brandHomeBtn: document.getElementById('brandHomeBtn'),
   catalogStatusBadge: document.getElementById('catalogStatusBadge'),
 
   // Setup page
@@ -448,7 +449,7 @@ function renderPlayerRows() {
 
     const num = document.createElement('span');
     num.className = 'slot-index';
-    num.textContent = `${idx + 1}`;
+    num.textContent = String(idx + 1).padStart(2, '0');
 
     const input = document.createElement('input');
     input.type = 'text';
@@ -756,9 +757,9 @@ function renderMatchLobby() {
     modeNames[match.settings.championMode],
   ]
     .filter(Boolean)
-    .forEach((label) => {
+    .forEach((label, idx) => {
       const badge = document.createElement('span');
-      badge.className = 'meta-badge';
+      badge.className = idx === 0 ? 'meta-badge meta-badge-primary' : 'meta-badge';
       badge.textContent = label;
       els.lobbyMetaBadges.appendChild(badge);
     });
@@ -891,7 +892,10 @@ function renderPoolFilterChips() {
     btn.className = `filter-chip${appState.poolFilters.role === r.id ? ' active' : ''}`;
     const labelText = r.id === 'ALL' ? r.label : getRoleLabel(r.id);
     if (r.id !== 'ALL') {
-      btn.appendChild(createRoleIconElement(r.id, labelText));
+      const iconWrap = document.createElement('span');
+      iconWrap.className = 'chip-icon';
+      iconWrap.appendChild(createRoleIconElement(r.id, labelText));
+      btn.appendChild(iconWrap);
     }
     const text = document.createElement('span');
     text.textContent = labelText;
@@ -1092,28 +1096,30 @@ function renderLeaderboardPage() {
       const tr = document.createElement('tr');
 
       const rankTd = document.createElement('td');
+      rankTd.className = 'col-rank';
       const rankPill = document.createElement('span');
       rankPill.className = `rank-pill${row.rank <= 3 ? ` rank-${row.rank}` : ''}`;
-      rankPill.textContent = `#${row.rank}`;
+      rankPill.textContent = `${row.rank}`;
       rankTd.appendChild(rankPill);
 
       const nameTd = document.createElement('td');
-      nameTd.style.fontWeight = '700';
+      nameTd.className = 'col-player';
       nameTd.textContent = row.name;
 
       const winsTd = document.createElement('td');
-      winsTd.style.color = 'var(--blue-team)';
-      winsTd.style.fontWeight = '700';
+      winsTd.className = 'col-wins';
       winsTd.textContent = `${row.wins}`;
 
       const lossesTd = document.createElement('td');
-      lossesTd.style.color = 'var(--red-team)';
+      lossesTd.className = 'col-losses';
       lossesTd.textContent = `${row.losses}`;
 
       const gamesTd = document.createElement('td');
+      gamesTd.className = 'col-games';
       gamesTd.textContent = `${row.games}`;
 
       const wrTd = document.createElement('td');
+      wrTd.className = 'col-winrate';
       const wrWrap = document.createElement('div');
       wrWrap.className = 'winrate-cell';
       const wrBar = document.createElement('div');
@@ -1124,7 +1130,7 @@ function renderLeaderboardPage() {
       wrBar.appendChild(wrFill);
 
       const wrText = document.createElement('span');
-      wrText.style.fontWeight = '700';
+      wrText.className = 'winrate-value';
       wrText.textContent = `${row.winrate}%`;
 
       wrWrap.appendChild(wrBar);
@@ -1145,7 +1151,7 @@ function renderLeaderboardPage() {
   els.recordedMatchesList.replaceChildren();
   if (appState.recordedMatches.length === 0) {
     const empty = document.createElement('p');
-    empty.style.color = 'var(--text-secondary)';
+    empty.className = 'empty-muted-text';
     empty.textContent = tr('matchLogEmpty');
     els.recordedMatchesList.appendChild(empty);
   } else {
@@ -1157,14 +1163,13 @@ function renderLeaderboardPage() {
       top.className = 'recorded-match-top';
 
       const leftMeta = document.createElement('div');
+      leftMeta.className = 'match-log-meta';
       const winTag = document.createElement('span');
       winTag.className = `winner-tag winner-${m.winningTeam}`;
       winTag.textContent = m.winningTeam === 'BLUE' ? tr('btnBlueWon') : tr('btnRedWon');
 
       const dateSpan = document.createElement('span');
-      dateSpan.style.fontSize = '0.74rem';
-      dateSpan.style.color = 'var(--text-secondary)';
-      dateSpan.style.marginLeft = '8px';
+      dateSpan.className = 'match-log-date';
       dateSpan.textContent = new Date(m.recordedAt).toLocaleString();
 
       leftMeta.appendChild(winTag);
@@ -1186,12 +1191,36 @@ function renderLeaderboardPage() {
       top.appendChild(leftMeta);
       top.appendChild(delBtn);
 
-      const teams = document.createElement('div');
-      teams.className = 'recorded-match-teams';
-      teams.textContent = `${tr('blueTeamTitle')}: ${m.blue.join(', ')}  |  ${tr('redTeamTitle')}: ${m.red.join(', ')}`;
+      const bracket = document.createElement('div');
+      bracket.className = 'recorded-match-bracket';
+
+      const buildLogRow = (side, players, won) => {
+        const rowEl = document.createElement('div');
+        rowEl.className = `match-log-row team-${side}${won ? ' is-winner' : ''}`;
+
+        const sideBar = document.createElement('span');
+        sideBar.className = 'match-log-side';
+        sideBar.textContent = side === 'blue' ? tr('teamLockBlue') : tr('teamLockRed');
+
+        const namesEl = document.createElement('span');
+        namesEl.className = 'match-log-players';
+        namesEl.textContent = players.join(', ');
+
+        const outcomeEl = document.createElement('span');
+        outcomeEl.className = `match-log-result${won ? ' result-win' : ' result-loss'}`;
+        outcomeEl.textContent = won ? tr('winShort') : tr('lossShort');
+
+        rowEl.appendChild(sideBar);
+        rowEl.appendChild(namesEl);
+        rowEl.appendChild(outcomeEl);
+        return rowEl;
+      };
+
+      bracket.appendChild(buildLogRow('blue', m.blue, m.winningTeam === 'BLUE'));
+      bracket.appendChild(buildLogRow('red', m.red, m.winningTeam === 'RED'));
 
       item.appendChild(top);
-      item.appendChild(teams);
+      item.appendChild(bracket);
       els.recordedMatchesList.appendChild(item);
     }
   }
@@ -1202,62 +1231,115 @@ function renderLeaderboardPage() {
 function renderHistoryPage() {
   els.historyListContainer.replaceChildren();
   if (appState.matchHistory.length === 0) {
-    const empty = document.createElement('p');
-    empty.style.color = 'var(--text-secondary)';
-    empty.textContent = tr('historyEmpty');
+    const empty = document.createElement('div');
+    empty.className = 'card empty-history-card';
+    const text = document.createElement('p');
+    text.className = 'empty-muted-text';
+    text.textContent = tr('historyEmpty');
+    empty.appendChild(text);
     els.historyListContainer.appendChild(empty);
     return;
   }
 
   appState.matchHistory.forEach((entry) => {
-    const item = document.createElement('div');
+    const item = document.createElement('article');
     item.className = 'history-item';
 
-    const left = document.createElement('div');
-    const meta = document.createElement('div');
-    meta.className = 'history-item-meta';
-    const timeStr = new Date(entry.createdAt).toLocaleString();
-    // A lobby can have multiple recorded games (same matchId), so aggregate them.
-    const recordedForEntry = appState.recordedMatches.filter((m) => m.matchId === entry.id);
-    let resultLabel = '';
-    if (recordedForEntry.length > 0) {
-      const blueWins = recordedForEntry.filter((m) => m.winningTeam === 'BLUE').length;
-      const redWins = recordedForEntry.length - blueWins;
-      resultLabel = tr('historyScoreLabel', {
-        blue: blueWins,
-        red: redWins,
-        count: recordedForEntry.length,
-      });
-    }
-    const modeTag =
-      entry.settings?.gameMode === 'aram'
-        ? `ARAM ${entry.blue.length}v${entry.red.length}`
-        : '5v5';
-    meta.textContent = `${timeStr} · ${modeTag} · ${entry.settings.championMode.toUpperCase()}${resultLabel}`;
-
-    const teams = document.createElement('div');
-    teams.className = 'history-item-teams';
-    const blueNames = entry.blue.map((s) => s.name).join(', ');
-    const redNames = entry.red.map((s) => s.name).join(', ');
-    teams.textContent = `${tr('blueTeamTitle')}: ${blueNames}  |  ${tr('redTeamTitle')}: ${redNames}`;
-
-    left.appendChild(meta);
-    left.appendChild(teams);
-
-    const loadBtn = document.createElement('button');
-    loadBtn.type = 'button';
-    loadBtn.className = 'btn btn-secondary btn-xs';
-    loadBtn.textContent = tr('btnOpenInLobby');
-    loadBtn.addEventListener('click', () => {
+    const openEntry = () => {
       appState.currentMatch = entry;
       persist();
       renderMatchLobby();
       navigateTo('lobby');
       showToast(tr('toastRestoredLobby'));
-    });
+    };
 
-    item.appendChild(left);
-    item.appendChild(loadBtn);
+    const timeStr = new Date(entry.createdAt).toLocaleString();
+    // A lobby can have multiple recorded games (same matchId), so aggregate them.
+    const recordedForEntry = appState.recordedMatches.filter((m) => m.matchId === entry.id);
+    const blueWins = recordedForEntry.filter((m) => m.winningTeam === 'BLUE').length;
+    const redWins = recordedForEntry.length - blueWins;
+    const hasScore = recordedForEntry.length > 0;
+    const modeTag =
+      entry.settings?.gameMode === 'aram'
+        ? `ARAM ${entry.blue.length}v${entry.red.length}`
+        : '5v5';
+
+    const cardMain = document.createElement('div');
+    cardMain.className = 'history-card-main';
+
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'history-play-btn';
+    playBtn.setAttribute('aria-label', tr('btnOpenInLobby'));
+    playBtn.title = tr('btnOpenInLobby');
+    playBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>`;
+    playBtn.addEventListener('click', openEntry);
+
+    const matchup = document.createElement('div');
+    matchup.className = 'history-matchup';
+
+    const blueSide = document.createElement('div');
+    blueSide.className = 'history-side history-side-blue';
+    const blueLabel = document.createElement('span');
+    blueLabel.className = 'history-side-label';
+    blueLabel.textContent = tr('blueTeamTitle');
+    const blueNames = document.createElement('span');
+    blueNames.className = 'history-side-names';
+    blueNames.textContent = entry.blue.map((s) => s.name).join(', ');
+    blueSide.appendChild(blueLabel);
+    blueSide.appendChild(blueNames);
+
+    const scorePill = document.createElement('div');
+    scorePill.className = `history-score-pill${hasScore ? ' has-score' : ''}`;
+    scorePill.textContent = hasScore ? `${blueWins} – ${redWins}` : 'VS';
+
+    const redSide = document.createElement('div');
+    redSide.className = 'history-side history-side-red';
+    const redLabel = document.createElement('span');
+    redLabel.className = 'history-side-label';
+    redLabel.textContent = tr('redTeamTitle');
+    const redNames = document.createElement('span');
+    redNames.className = 'history-side-names';
+    redNames.textContent = entry.red.map((s) => s.name).join(', ');
+    redSide.appendChild(redLabel);
+    redSide.appendChild(redNames);
+
+    matchup.appendChild(blueSide);
+    matchup.appendChild(scorePill);
+    matchup.appendChild(redSide);
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn btn-secondary btn-xs history-open-btn';
+    loadBtn.textContent = tr('btnOpenInLobby');
+    loadBtn.addEventListener('click', openEntry);
+
+    cardMain.appendChild(playBtn);
+    cardMain.appendChild(matchup);
+    cardMain.appendChild(loadBtn);
+
+    const footer = document.createElement('div');
+    footer.className = 'history-card-footer';
+
+    const footerLeft = document.createElement('span');
+    footerLeft.className = 'history-footer-meta';
+    footerLeft.textContent = `${timeStr} · ${modeTag} · ${entry.settings.championMode.toUpperCase()}`;
+
+    const footerRight = document.createElement('span');
+    footerRight.className = 'history-footer-format';
+    footerRight.textContent = hasScore
+      ? tr('historyScoreLabel', {
+          blue: blueWins,
+          red: redWins,
+          count: recordedForEntry.length,
+        }).replace(/^\s*·\s*/, '')
+      : modeTag;
+
+    footer.appendChild(footerLeft);
+    footer.appendChild(footerRight);
+
+    item.appendChild(cardMain);
+    item.appendChild(footer);
     els.historyListContainer.appendChild(item);
   });
 }
@@ -1265,6 +1347,11 @@ function renderHistoryPage() {
 /* ---------------- EVENT WIRING ---------------- */
 
 function wireEvents() {
+  // Brand home button
+  if (els.brandHomeBtn) {
+    els.brandHomeBtn.addEventListener('click', () => navigateTo('setup'));
+  }
+
   // Language switcher
   document.querySelectorAll('.lang-btn').forEach((btn) => {
     btn.addEventListener('click', () => setLanguage(btn.dataset.lang));
