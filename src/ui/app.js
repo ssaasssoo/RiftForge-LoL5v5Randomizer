@@ -369,21 +369,35 @@ function updateNavBadges() {
 }
 
 function getChampionInitials(name) {
-  return name
-    .replace(/[^a-zA-Z0-9\s]/g, '')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0].toUpperCase())
-    .join('');
+  const parts = String(name || '')
+    .replace(/[^a-zA-Z0-9\s'-]/g, '')
+    .split(/[\s'-]+/)
+    .filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return '??';
 }
 
 function createChampionAvatar(champion, className = 'champ-avatar') {
   const wrap = document.createElement('div');
   wrap.className = className;
 
-  const initials = document.createElement('span');
-  initials.textContent = getChampionInitials(champion.name);
+  const primaryTag = String(champion.tags?.[0] || '').toLowerCase();
+
+  const applyFallback = () => {
+    const initials = document.createElement('span');
+    initials.className = 'champ-initials';
+    initials.textContent = getChampionInitials(champion.name);
+    wrap.classList.add('is-fallback');
+    if (primaryTag) {
+      wrap.dataset.tag = primaryTag;
+    }
+    wrap.replaceChildren(initials);
+  };
 
   const iconUrl = getChampionIconUrl(champion, appState.ddragonVersion);
   if (iconUrl) {
@@ -391,12 +405,11 @@ function createChampionAvatar(champion, className = 'champ-avatar') {
     img.src = iconUrl;
     img.alt = champion.name;
     img.loading = 'lazy';
-    img.addEventListener('error', () => {
-      wrap.replaceChildren(initials);
-    });
+    img.decoding = 'async';
+    img.addEventListener('error', applyFallback, { once: true });
     wrap.appendChild(img);
   } else {
-    wrap.appendChild(initials);
+    applyFallback();
   }
 
   return wrap;

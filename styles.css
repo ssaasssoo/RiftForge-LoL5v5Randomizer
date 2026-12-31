@@ -1448,17 +1448,19 @@ select option {
 }
 
 .champ-avatar {
+  position: relative;
   width: 40px;
   height: 40px;
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border-medium);
   background: var(--bg-band);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-broadcast);
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--cyan);
   flex-shrink: 0;
 }
@@ -1466,7 +1468,12 @@ select option {
 .champ-avatar img {
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: cover;
+  object-position: center;
   display: block;
 }
 
@@ -1774,17 +1781,19 @@ select option {
 }
 
 .champ-tile-avatar {
-  width: 32px;
-  height: 32px;
+  position: relative;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-xs);
   overflow: hidden;
   border: 1px solid var(--border-subtle);
   background: var(--bg-band);
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-family: var(--font-broadcast);
   font-weight: 700;
-  font-size: 0.7rem;
+  font-size: 0.74rem;
   color: var(--cyan);
   flex-shrink: 0;
 }
@@ -1792,8 +1801,68 @@ select option {
 .champ-tile-avatar img {
   width: 100%;
   height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
   object-fit: cover;
+  object-position: center;
   display: block;
+}
+
+.champ-initials {
+  display: block;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  user-select: none;
+}
+
+.champ-avatar.is-fallback::after,
+.champ-tile-avatar.is-fallback::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: currentColor;
+  opacity: 0.85;
+}
+
+.champ-avatar.is-fallback[data-tag='fighter'],
+.champ-tile-avatar.is-fallback[data-tag='fighter'] {
+  color: #e5b34b;
+  background: linear-gradient(180deg, #1b1d22 0%, rgba(229, 179, 75, 0.14) 100%);
+}
+
+.champ-avatar.is-fallback[data-tag='tank'],
+.champ-tile-avatar.is-fallback[data-tag='tank'] {
+  color: #6ba4d9;
+  background: linear-gradient(180deg, #171c24 0%, rgba(107, 164, 217, 0.15) 100%);
+}
+
+.champ-avatar.is-fallback[data-tag='mage'],
+.champ-tile-avatar.is-fallback[data-tag='mage'] {
+  color: #0cd4c8;
+  background: linear-gradient(180deg, #151e22 0%, rgba(12, 212, 200, 0.14) 100%);
+}
+
+.champ-avatar.is-fallback[data-tag='assassin'],
+.champ-tile-avatar.is-fallback[data-tag='assassin'] {
+  color: #ff4655;
+  background: linear-gradient(180deg, #1f171b 0%, rgba(255, 70, 85, 0.14) 100%);
+}
+
+.champ-avatar.is-fallback[data-tag='marksman'],
+.champ-tile-avatar.is-fallback[data-tag='marksman'] {
+  color: #e09145;
+  background: linear-gradient(180deg, #1e1a18 0%, rgba(224, 145, 69, 0.14) 100%);
+}
+
+.champ-avatar.is-fallback[data-tag='support'],
+.champ-tile-avatar.is-fallback[data-tag='support'] {
+  color: #16c995;
+  background: linear-gradient(180deg, #141e1d 0%, rgba(22, 201, 149, 0.14) 100%);
 }
 
 .champ-tile-name {
