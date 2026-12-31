@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Rift Forge emblem">
   <!-- Chamfered obsidian shield -->
-  <polygon points="10,4 54,4 60,10 60,44 48,60 16,60 4,44 4,10" fill="#0e1319" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
+  <polygon points="10,4 54,4 60,10 60,44 48,60 16,60 4,44 4,10" fill="#0d0e10" stroke="rgba(255,255,255,0.14)" stroke-width="2" />
   <!-- Top cyan accent cap -->
-  <polygon points="14,9 50,9 53,12 11,12" fill="#0cd4c8" opacity="0.22" />
+  <polygon points="14,9 50,9 53,12 11,12" fill="#00c8e8" opacity="0.22" />
   <!-- Angular split Rift chevrons in Electric Cyan -->
-  <path d="M13 18H26L19 32L27 49H17L10 32Z" fill="#0cd4c8" />
-  <path d="M51 18H38L45 32L37 49H47L54 32Z" fill="#0cd4c8" />
+  <path d="M13 18H26L19 32L27 49H17L10 32Z" fill="#00c8e8" />
+  <path d="M51 18H38L45 32L37 49H47L54 32Z" fill="#00c8e8" />
   <!-- Forged Gold diagonal anvil/spark core -->
-  <path d="M35.5 13L23.5 34H30.5L27.5 51L40.5 29H33.2L35.5 13Z" fill="#e5b34b" />
+  <path d="M35.5 13L23.5 34H30.5L27.5 51L40.5 29H33.2L35.5 13Z" fill="#d4af37" />
 </svg>
